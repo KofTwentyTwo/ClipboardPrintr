@@ -1,0 +1,110 @@
+import AppKit
+import PDFKit
+import XCTest
+@testable import ClipboardPrintr
+
+@MainActor
+final class ClipboardInspectorTests: XCTestCase {
+    func testEmptyPasteboardReturnsEmpty() {
+        let pb = NSPasteboard.withUniqueName()
+        pb.clearContents()
+        let content = ClipboardInspector.inspect(pasteboard: pb)
+        XCTAssertTrue(content.isEmpty)
+        XCTAssertEqual(content.kind, .empty)
+    }
+
+    func testPlainTextPasteboard() {
+        let pb = NSPasteboard.withUniqueName()
+        pb.clearContents()
+        pb.setString("Hello ClipboardPrintr!", forType: .string)
+
+        let content = ClipboardInspector.inspect(pasteboard: pb)
+        XCTAssertEqual(content.kind, .plainText)
+        XCTAssertFalse(content.isEmpty)
+        XCTAssertEqual(content.title, "Hello ClipboardPrintr!")
+    }
+
+    func testPNGImagePasteboard() {
+        let pb = NSPasteboard.withUniqueName()
+        pb.clearContents()
+
+        let pngData = makeSamplePNGData(width: 200, height: 100)
+        pb.setData(pngData, forType: .png)
+
+        let content = ClipboardInspector.inspect(pasteboard: pb)
+        XCTAssertEqual(content.kind, .image(count: 1))
+        XCTAssertNotNil(content.thumbnail)
+        if case .images(let items) = content.payload {
+            XCTAssertEqual(items.count, 1)
+            XCTAssertTrue(items[0].isLandscape)
+        } else {
+            XCTFail("Expected .images payload")
+        }
+    }
+
+    func testBrowserCopyImagePrefersImageOverImgTagHTML() {
+        let pb = NSPasteboard.withUniqueName()
+        pb.clearContents()
+
+        let pngData = makeSamplePNGData(width: 120, height: 120)
+        let html = #"<img src="https://example.com/photo.png" alt="Photo">"#
+        pb.declareTypes([.png, .html, .string], owner: nil)
+        pb.setData(pngData, forType: .png)
+        pb.setData(html.data(using: .utf8), forType: .html)
+        pb.setString("https://example.com/photo.png", forType: .string)
+
+        let content = ClipboardInspector.inspect(pasteboard: pb)
+        XCTAssertEqual(content.kind, .image(count: 1))
+    }
+
+    func testLocalFileURLReadsActualImageFile() throws {
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClipboardPrintrTest_\(UUID().uuidString).png")
+        try makeSamplePNGData(width: 300, height: 150).write(to: tempURL)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        let pb = NSPasteboard.withUniqueName()
+        pb.clearContents()
+        pb.writeObjects([tempURL as NSURL])
+
+        let content = ClipboardInspector.inspect(pasteboard: pb)
+        XCTAssertEqual(content.kind, .image(count: 1))
+        XCTAssertEqual(content.title, tempURL.lastPathComponent)
+    }
+
+    func testPDFDataPasteboard() {
+        let pdfData = makeSamplePDFData()
+        let pb = NSPasteboard.withUniqueName()
+        pb.clearContents()
+        pb.setData(pdfData, forType: .pdf)
+
+        let content = ClipboardInspector.inspect(pasteboard: pb)
+        XCTAssertEqual(content.kind, .pdf(pageCount: 1))
+    }
+
+    private func makeSamplePNGData(width: Int, height: Int) -> Data {
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: width,
+            pixelsHigh: height,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSColor.systemBlue.setFill()
+        NSRect(x: 0, y: 0, width: width, height: height).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        return rep.representation(using: .png, properties: [:])!
+    }
+
+    private func makeSamplePDFData() -> Data {
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+        return view.dataWithPDF(inside: view.bounds)
+    }
+}

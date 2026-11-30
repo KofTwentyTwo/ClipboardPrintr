@@ -1,0 +1,88 @@
+name: ClipboardPrintr
+options:
+  bundleIdPrefix: com.koftwentytwo
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+
+targets:
+  ClipboardPrintr:
+    type: application
+    platform: macOS
+    sources:
+      - path: ClipboardPrintr
+        excludes:
+          - Info.plist
+          - ClipboardPrintr.entitlements
+    info:
+      path: ClipboardPrintr/Info.plist
+      properties:
+        CFBundleDisplayName: ClipboardPrintr
+        CFBundleName: ClipboardPrintr
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSUIElement: true
+        NSHumanReadableCopyright: "Copyright © 2026 ClipboardPrintr"
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: com.koftwentytwo.ClipboardPrintr.url
+            CFBundleURLSchemes:
+              - clipboardprintr
+        NSServices:
+          - NSMenuItem:
+              default: "Print with ClipboardPrintr"
+            NSMessage: printFromService
+            NSPortName: ClipboardPrintr
+            NSSendTypes:
+              - public.utf8-plain-text
+              - public.rtf
+              - public.html
+              - public.tiff
+              - public.png
+              - com.adobe.pdf
+              - public.file-url
+    entitlements:
+      path: ClipboardPrintr/ClipboardPrintr.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.koftwentytwo.ClipboardPrintr
+        PRODUCT_NAME: ClipboardPrintr
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+
+  ClipboardPrintrTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: ClipboardPrintrTests
+    dependencies:
+      - target: ClipboardPrintr
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.koftwentytwo.ClipboardPrintrTests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/ClipboardPrintr.app/Contents/MacOS/ClipboardPrintr"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        GENERATE_INFOPLIST_FILE: YES
