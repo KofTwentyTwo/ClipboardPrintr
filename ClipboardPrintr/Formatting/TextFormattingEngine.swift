@@ -30,7 +30,7 @@ public struct TextFormattingEngine {
         case .fileSummary(let urls):
             return formatFileSummary(urls, options: options)
 
-        case .images, .pdf:
+        case .images, .pdf, .sandboxedFiles:
             return NSAttributedString(string: "")
         }
     }

@@ -7,17 +7,33 @@ options:
   createIntermediateGroups: true
   generateEmptyDirectories: false
 
+configs:
+  Debug: debug
+  Release: release
+  AppStore: release
+
 settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     MACOSX_DEPLOYMENT_TARGET: "14.0"
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
     DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: NO
+  configs:
+    Release:
+      ARCHS: "$(ARCHS_STANDARD)"
+      ONLY_ACTIVE_ARCH: NO
+    AppStore:
+      ARCHS: "$(ARCHS_STANDARD)"
+      ONLY_ACTIVE_ARCH: NO
+      CODE_SIGN_STYLE: Automatic
+      CODE_SIGN_IDENTITY: "Apple Distribution"
+      DEVELOPMENT_TEAM: "45BTJ8MVK9"
+      ENABLE_HARDENED_RUNTIME: YES
 
 targets:
   ClipboardPrintr:
@@ -37,8 +53,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.utilities
         LSUIElement: true
-        NSHumanReadableCopyright: "Copyright © 2026 ClipboardPrintr"
+        ITSAppUsesNonExemptEncryption: false
+        NSHumanReadableCopyright: "Copyright © 2026 James Maes"
         CFBundleURLTypes:
           - CFBundleTypeRole: Editor
             CFBundleURLName: com.koftwentytwo.ClipboardPrintr.url
@@ -60,7 +78,9 @@ targets:
     entitlements:
       path: ClipboardPrintr/ClipboardPrintr.entitlements
       properties:
-        com.apple.security.app-sandbox: false
+        com.apple.security.app-sandbox: true
+        com.apple.security.print: true
+        com.apple.security.files.user-selected.read-only: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.koftwentytwo.ClipboardPrintr
@@ -86,3 +106,34 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/ClipboardPrintr.app/Contents/MacOS/ClipboardPrintr"
         BUNDLE_LOADER: "$(TEST_HOST)"
         GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+
+schemes:
+  ClipboardPrintr:
+    build:
+      targets:
+        ClipboardPrintr: all
+        ClipboardPrintrTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ClipboardPrintrTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+
+  ClipboardPrintr-AppStore:
+    build:
+      targets:
+        ClipboardPrintr: all
+    run:
+      config: AppStore
+    archive:
+      config: AppStore

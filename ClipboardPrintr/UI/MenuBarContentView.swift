@@ -1,9 +1,11 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MenuBarContentView: View {
     @Bindable var appState: AppState
     @Environment(\.openSettings) private var openSettings
+    @State private var isDropTargeted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -126,26 +128,45 @@ struct MenuBarContentView: View {
                             .fill(Color(nsColor: .textBackgroundColor).opacity(0.65))
                     )
             }
+
+            if isDropTargeted {
+                Label("Drop to print immediately", systemImage: "arrow.down.doc.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
+                .fill(isDropTargeted ? Color.accentColor.opacity(0.10) : Color(nsColor: .controlBackgroundColor))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.secondary.opacity(0.18), lineWidth: 1)
+                .strokeBorder(
+                    isDropTargeted ? Color.accentColor : Color.secondary.opacity(0.18),
+                    lineWidth: isDropTargeted ? 1.5 : 1
+                )
         )
+        .onDrop(of: [.fileURL, .utf8PlainText, .image, .pdf], isTargeted: $isDropTargeted) { providers in
+            handleDrop(providers: providers)
+        }
     }
 
     private var printButton: some View {
-        Button {
+        let isSandboxedFile: Bool = {
+            if case .sandboxedFile = appState.currentClipboard.kind { return true }
+            return false
+        }()
+
+        return Button {
             dismissMenuBarAndPrint()
         } label: {
             HStack {
-                Image(systemName: "printer")
-                Text("Print Clipboard…")
+                Image(systemName: isSandboxedFile ? "lock.open" : "printer")
+                Text(isSandboxedFile ? "Grant Access & Print…" : "Print Clipboard…")
                     .fontWeight(.semibold)
                 Spacer()
                 if let shortcut = appState.shortcut {
@@ -225,6 +246,16 @@ struct MenuBarContentView: View {
     private var footerRow: some View {
         HStack {
             Button {
+                dismissMenuBarAndChooseFile()
+            } label: {
+                Label("Print File…", systemImage: "doc.badge.plus")
+            }
+            .buttonStyle(.borderless)
+            .keyboardShortcut("o", modifiers: .command)
+
+            Spacer()
+
+            Button {
                 NSApp.activate(ignoringOtherApps: true)
                 openSettings()
             } label: {
@@ -252,12 +283,90 @@ struct MenuBarContentView: View {
         }
     }
 
-    private func dismissMenuBarAndPrint() {
+    private func closeMenuBarWindow() {
         for window in NSApp.windows where window.className.contains("MenuBarExtra") {
             window.close()
         }
+    }
+
+    private func dismissMenuBarAndPrint() {
+        closeMenuBarWindow()
         DispatchQueue.main.async {
             _ = appState.printClipboard(showPrintDialog: true)
         }
+    }
+
+    private func dismissMenuBarAndChooseFile() {
+        closeMenuBarWindow()
+        DispatchQueue.main.async {
+            _ = appState.chooseFilesAndPrint()
+        }
+    }
+
+    private func handleDrop(providers: [NSItemProvider]) -> Bool {
+        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        if !fileProviders.isEmpty {
+            let group = DispatchGroup()
+            let collector = DroppedURLCollector()
+
+            for provider in fileProviders {
+                group.enter()
+                provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                    defer { group.leave() }
+                    if let data = item as? Data, let url = URL(dataRepresentation: data, relativeTo: nil) {
+                        collector.append(url)
+                    } else if let url = item as? URL {
+                        collector.append(url)
+                    }
+                }
+            }
+
+            group.notify(queue: .main) {
+                let urls = collector.urls
+                guard !urls.isEmpty else { return }
+                closeMenuBarWindow()
+                _ = appState.printDroppedFileURLs(urls)
+            }
+            return true
+        }
+
+        if let textProvider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier) }) {
+            textProvider.loadItem(forTypeIdentifier: UTType.utf8PlainText.identifier, options: nil) { item, _ in
+                let droppedText: String?
+                if let str = item as? String {
+                    droppedText = str
+                } else if let data = item as? Data {
+                    droppedText = String(data: data, encoding: .utf8)
+                } else {
+                    droppedText = nil
+                }
+                guard let droppedText, !droppedText.isEmpty else { return }
+                DispatchQueue.main.async {
+                    closeMenuBarWindow()
+                    let content = ClipboardInspector.contentFromPlainText(droppedText)
+                    _ = appState.printSpecificContent(content, showPrintDialog: true)
+                }
+            }
+            return true
+        }
+
+        return false
+    }
+}
+
+private final class DroppedURLCollector: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [URL] = []
+
+    func append(_ url: URL) {
+        lock.lock()
+        storage.append(url)
+        lock.unlock()
+    }
+
+    var urls: [URL] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
     }
 }

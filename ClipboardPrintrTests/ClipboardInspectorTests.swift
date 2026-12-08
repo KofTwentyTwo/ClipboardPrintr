@@ -82,6 +82,19 @@ final class ClipboardInspectorTests: XCTestCase {
         XCTAssertEqual(content.kind, .pdf(pageCount: 1))
     }
 
+    func testUnreadableFileURLReturnsSandboxedFileContent() {
+        let missingURL = URL(fileURLWithPath: "/nonexistent/sandbox-restricted/report.pdf")
+        let content = ClipboardInspector.contentFromFileURLs([missingURL])
+        XCTAssertNotNil(content)
+        XCTAssertEqual(content?.kind, .sandboxedFile(count: 1))
+        XCTAssertEqual(content?.title, "report.pdf")
+        if case .sandboxedFiles(let urls) = content?.payload {
+            XCTAssertEqual(urls, [missingURL])
+        } else {
+            XCTFail("Expected .sandboxedFiles payload for unreadable URL")
+        }
+    }
+
     private func makeSamplePNGData(width: Int, height: Int) -> Data {
         let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,

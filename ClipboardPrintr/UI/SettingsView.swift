@@ -58,6 +58,11 @@ struct SettingsView: View {
                     "Remember formatting adjustments made in the Print dialog",
                     isOn: $appState.rememberDialogChanges
                 )
+
+                Toggle(
+                    "Show welcome window on launch",
+                    isOn: $appState.showWelcomeOnLaunch
+                )
             }
         }
         .formStyle(.grouped)

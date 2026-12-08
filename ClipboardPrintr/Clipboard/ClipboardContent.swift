@@ -36,6 +36,7 @@ public enum ClipboardContentKind: Equatable, Sendable {
     case image(count: Int)
     case pdf(pageCount: Int)
     case fileList(count: Int)
+    case sandboxedFile(count: Int)
 
     public var displayBadge: String {
         switch self {
@@ -55,6 +56,7 @@ public enum ClipboardContentKind: Equatable, Sendable {
         case .image(let count): return count > 1 ? "\(count) Images" : "Image"
         case .pdf(let count): return count == 1 ? "PDF (1 page)" : "PDF (\(count) pages)"
         case .fileList(let count): return count == 1 ? "1 File" : "\(count) Files"
+        case .sandboxedFile(let count): return count == 1 ? "File (Access Needed)" : "\(count) Files (Access Needed)"
         }
     }
 
@@ -72,6 +74,7 @@ public enum ClipboardContentKind: Equatable, Sendable {
         case .image: return "photo"
         case .pdf: return "doc.text.fill"
         case .fileList: return "folder"
+        case .sandboxedFile: return "lock.doc"
         }
     }
 
@@ -91,6 +94,7 @@ public enum ClipboardPayload {
     case pdf(PDFDocument, title: String?)
     case url(URL, title: String?)
     case fileSummary([URL])
+    case sandboxedFiles([URL])
 }
 
 public struct ClipboardContent {

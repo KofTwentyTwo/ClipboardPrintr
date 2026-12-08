@@ -121,7 +121,7 @@ public final class PrintableDocumentView: NSView {
         let bodyRect = contentRect(for: pageSize, printInfo: printInfo)
 
         switch content.payload {
-        case .empty:
+        case .empty, .sandboxedFiles:
             textStorage = nil
             layoutManager = nil
             pageContainers = []
@@ -244,7 +244,7 @@ public final class PrintableDocumentView: NSView {
         }
 
         switch content.payload {
-        case .empty:
+        case .empty, .sandboxedFiles:
             break
 
         case .images(let items):

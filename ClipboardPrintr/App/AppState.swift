@@ -13,6 +13,8 @@ public final class AppState {
         static let hotkeyShortcut = "ClipboardPrintr.hotkeyShortcut.v1"
         static let hotkeyDisabled = "ClipboardPrintr.hotkeyDisabled.v1"
         static let rememberDialogChanges = "ClipboardPrintr.rememberDialogChanges.v1"
+        static let hasCompletedOnboarding = "ClipboardPrintr.hasCompletedOnboarding.v1"
+        static let showWelcomeOnLaunch = "ClipboardPrintr.showWelcomeOnLaunch.v1"
     }
 
     public var formattingOptions: PrintFormattingOptions {
@@ -30,6 +32,22 @@ public final class AppState {
         didSet {
             UserDefaults.standard.set(rememberDialogChanges, forKey: Keys.rememberDialogChanges)
         }
+    }
+
+    public var hasCompletedOnboarding: Bool {
+        didSet {
+            UserDefaults.standard.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding)
+        }
+    }
+
+    public var showWelcomeOnLaunch: Bool {
+        didSet {
+            UserDefaults.standard.set(showWelcomeOnLaunch, forKey: Keys.showWelcomeOnLaunch)
+        }
+    }
+
+    public var shouldPresentWelcomeOnLaunch: Bool {
+        !hasCompletedOnboarding || showWelcomeOnLaunch
     }
 
     public private(set) var hotKeyStatus: HotKeyRegistrationStatus = .disabled
@@ -82,6 +100,9 @@ public final class AppState {
             self.rememberDialogChanges = true
         }
 
+        self.hasCompletedOnboarding = UserDefaults.standard.bool(forKey: Keys.hasCompletedOnboarding)
+        self.showWelcomeOnLaunch = UserDefaults.standard.bool(forKey: Keys.showWelcomeOnLaunch)
+
         refreshClipboardPreview(force: true)
     }
 
@@ -101,6 +122,39 @@ public final class AppState {
 
     public func resetFormattingDefaults() {
         formattingOptions = .default
+    }
+
+    public func markOnboardingCompleted() {
+        hasCompletedOnboarding = true
+    }
+
+    @discardableResult
+    public func chooseFilesAndPrint() -> PrintResult {
+        let shouldPersist = rememberDialogChanges
+        let result = PrintCoordinator.shared.chooseFilesAndPrint(
+            options: formattingOptions,
+            showPrintDialog: true,
+            persistOptionsOnChange: shouldPersist ? { [weak self] updated in
+                self?.formattingOptions = updated
+            } : nil
+        )
+        lastPrintResult = result
+        return result
+    }
+
+    @discardableResult
+    public func printDroppedFileURLs(_ urls: [URL]) -> PrintResult {
+        let shouldPersist = rememberDialogChanges
+        let result = PrintCoordinator.shared.printSecurityScopedFileURLs(
+            urls,
+            options: formattingOptions,
+            showPrintDialog: true,
+            persistOptionsOnChange: shouldPersist ? { [weak self] updated in
+                self?.formattingOptions = updated
+            } : nil
+        )
+        lastPrintResult = result
+        return result
     }
 
     public func refreshClipboardPreview(force: Bool = false) {

@@ -147,8 +147,24 @@ public struct ClipboardInspector {
     }
 
     public static func contentFromFileURLs(_ urls: [URL]) -> ClipboardContent? {
-        let existing = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
-        guard !existing.isEmpty else { return nil }
+        guard !urls.isEmpty else { return nil }
+        let readable = urls.filter { FileManager.default.isReadableFile(atPath: $0.path) }
+        guard !readable.isEmpty else {
+            // Inside the Mac App Store Sandbox, copying a file in Finder puts its file:// URL
+            // on the pasteboard without granting read access. Surface it cleanly so the user
+            // can grant one-click access via NSOpenPanel (or drag-and-drop).
+            let names = urls.map(\.lastPathComponent)
+            let title = urls.count == 1 ? names[0] : "\(urls.count) Copied Files"
+            let subtitle = "Click Grant Access & Print to read \(urls.count == 1 ? "this file" : "these files")"
+            return ClipboardContent(
+                payload: .sandboxedFiles(urls),
+                kind: .sandboxedFile(count: urls.count),
+                title: title,
+                subtitle: subtitle,
+                previewText: names.joined(separator: "\n")
+            )
+        }
+        let existing = readable
 
         // Check if all files are images
         let imageURLs = existing.filter { isImageFile($0) }

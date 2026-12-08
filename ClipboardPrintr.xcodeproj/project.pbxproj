@@ -32,6 +32,8 @@
 		E062CEBFFF815DF561C6F866 /* HotkeyShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFCD8630924C62B0FFDB550 /* HotkeyShortcut.swift */; };
 		E3EFD6F84B3F262218611CD4 /* PrintCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42EECE6075694704232B3D2D /* PrintCoordinator.swift */; };
 		E676D8F382F9C0AEAA6CEEDC /* ContentClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 816CEE7FC0EEE8E049A74E23 /* ContentClassifier.swift */; };
+		EEC7102581D6DB22CEDF33B8 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40FC7306D6FD260A4EF77F41 /* WelcomeView.swift */; };
+		FAAF5B0B32D6A4F96078D602 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 50ED7937941B81EA8B83235C /* PrivacyInfo.xcprivacy */; };
 		FF5237BC0AB23AC154A158AA /* ClipboardContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99AD088C900323F880F56BE8 /* ClipboardContent.swift */; };
 /* End PBXBuildFile section */
 
@@ -49,9 +51,11 @@
 		1834E2D13443D1C2DA894736 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		276FA8911344331BCF462E97 /* MenuBarContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContentView.swift; sourceTree = "<group>"; };
 		404E6F2BBED164A4673D738D /* PrintableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintableView.swift; sourceTree = "<group>"; };
+		40FC7306D6FD260A4EF77F41 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		42EECE6075694704232B3D2D /* PrintCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintCoordinator.swift; sourceTree = "<group>"; };
 		4F71C2E711A809CF5B43F2B5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		50C6EAA267BF92A28780DFC5 /* HotkeyShortcutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyShortcutTests.swift; sourceTree = "<group>"; };
+		50ED7937941B81EA8B83235C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		514F194FD270F1186890CBF7 /* ClipboardInspectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardInspectorTests.swift; sourceTree = "<group>"; };
 		541CEA36C05DF8EB9D44B176 /* GlobalHotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotKeyManager.swift; sourceTree = "<group>"; };
 		5CC6BDEB0C10224CE7BEE6B5 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -152,6 +156,7 @@
 			isa = PBXGroup;
 			children = (
 				4F71C2E711A809CF5B43F2B5 /* Assets.xcassets */,
+				50ED7937941B81EA8B83235C /* PrivacyInfo.xcprivacy */,
 				6836A5ED9637077258B1E5F9 /* App */,
 				663D10E985C6EF227BD3F529 /* Automation */,
 				0524FC72FE359262F9F98018 /* Clipboard */,
@@ -168,6 +173,7 @@
 				276FA8911344331BCF462E97 /* MenuBarContentView.swift */,
 				1834E2D13443D1C2DA894736 /* SettingsView.swift */,
 				7D99EC29061A590A09DBF080 /* ShortcutRecorderView.swift */,
+				40FC7306D6FD260A4EF77F41 /* WelcomeView.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -231,10 +237,6 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
-					A3CFD902819551AACE2EC649 = {
-						DevelopmentTeam = "";
-						ProvisioningStyle = Manual;
-					};
 					E8280D9CCC09A1F92AB01C18 = {
 						DevelopmentTeam = "";
 						ProvisioningStyle = Manual;
@@ -267,6 +269,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D969B8E7D48D54F5DA23883E /* Assets.xcassets in Resources */,
+				FAAF5B0B32D6A4F96078D602 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -296,6 +299,7 @@
 				C1B93ACA9116FCEF81A434B1 /* SyntaxHighlighter.swift in Sources */,
 				4996AE23BEE5C47DA136BDF8 /* TextFormattingEngine.swift in Sources */,
 				D78D94CF8B2712E5D9DE7C3C /* URLCommandHandler.swift in Sources */,
+				EEC7102581D6DB22CEDF33B8 /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -346,6 +350,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "$(ARCHS_STANDARD)";
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -378,7 +383,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -393,9 +398,10 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = NO;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -409,7 +415,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -440,6 +449,91 @@
 				SDKROOT = macosx;
 			};
 			name = Debug;
+		};
+		893B187B7859A466A1FC6779 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.koftwentytwo.ClipboardPrintrTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ClipboardPrintr.app/Contents/MacOS/ClipboardPrintr";
+			};
+			name = AppStore;
+		};
+		9CFC6FF0775E31DA62DD07FD /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "$(ARCHS_STANDARD)";
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 45BTJ8MVK9;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = AppStore;
 		};
 		B7777E2B3DEBA028F024FF75 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -477,7 +571,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -498,7 +592,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -511,11 +605,33 @@
 			};
 			name = Debug;
 		};
+		D98C21D0D555B39167102FE7 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ClipboardPrintr/ClipboardPrintr.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = ClipboardPrintr/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.koftwentytwo.ClipboardPrintr;
+				PRODUCT_NAME = ClipboardPrintr;
+				SDKROOT = macosx;
+			};
+			name = AppStore;
+		};
 		DA3FC851441169584CBFC430 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -534,29 +650,32 @@
 		22BA2346FA4FCF185E67AF26 /* Build configuration list for PBXNativeTarget "ClipboardPrintr" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				D98C21D0D555B39167102FE7 /* AppStore */,
 				60446D551C447CFBAC67A7A5 /* Debug */,
 				1FC217D607AB822F4E056D37 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
+			defaultConfigurationName = AppStore;
 		};
 		A7D97DCA70B7A17705FE4D3A /* Build configuration list for PBXProject "ClipboardPrintr" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				9CFC6FF0775E31DA62DD07FD /* AppStore */,
 				B7777E2B3DEBA028F024FF75 /* Debug */,
 				413F5A866AAAC9E95A4A14C7 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
+			defaultConfigurationName = AppStore;
 		};
 		ABECCEAE093A7A3A37E0E0A6 /* Build configuration list for PBXNativeTarget "ClipboardPrintrTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				893B187B7859A466A1FC6779 /* AppStore */,
 				5A12095A4DA702CA49CBA6D2 /* Debug */,
 				DA3FC851441169584CBFC430 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
+			defaultConfigurationName = AppStore;
 		};
 /* End XCConfigurationList section */
 	};

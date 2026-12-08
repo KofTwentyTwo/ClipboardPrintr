@@ -53,6 +53,17 @@ public final class PrintCoordinator {
             return .alreadyPrinting
         }
 
+        // If the App Sandbox denied direct read access to Finder-copied file(s),
+        // present a pre-navigated NSOpenPanel so the user can grant one-click read permission.
+        if case .sandboxedFiles(let urls) = content.payload {
+            return requestSandboxAccessAndPrint(
+                urls: urls,
+                options: options,
+                showPrintDialog: showPrintDialog,
+                persistOptionsOnChange: persistOptionsOnChange
+            )
+        }
+
         let printInfo = makePrintInfo(for: content, options: options)
         let printableView = PrintableDocumentView(
             content: content,
@@ -148,6 +159,83 @@ public final class PrintCoordinator {
             return "ClipboardPrintr Document"
         }
         return String(cleaned.prefix(80))
+    }
+
+    @discardableResult
+    public func chooseFilesAndPrint(
+        initialDirectory: URL? = nil,
+        message: String? = nil,
+        options: PrintFormattingOptions,
+        showPrintDialog: Bool = true,
+        persistOptionsOnChange: ((PrintFormattingOptions) -> Void)? = nil
+    ) -> PrintResult {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Print"
+        panel.message = message ?? "Choose an image, PDF, or text file to format and print with ClipboardPrintr."
+        if let initialDirectory {
+            panel.directoryURL = initialDirectory
+        }
+
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else {
+            return .cancelled
+        }
+        return printSecurityScopedFileURLs(
+            panel.urls,
+            options: options,
+            showPrintDialog: showPrintDialog,
+            persistOptionsOnChange: persistOptionsOnChange
+        )
+    }
+
+    @discardableResult
+    public func printSecurityScopedFileURLs(
+        _ urls: [URL],
+        options: PrintFormattingOptions,
+        showPrintDialog: Bool = true,
+        persistOptionsOnChange: ((PrintFormattingOptions) -> Void)? = nil
+    ) -> PrintResult {
+        let accessed = urls.filter { $0.startAccessingSecurityScopedResource() }
+        defer {
+            for url in accessed {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        guard let content = ClipboardInspector.contentFromFileURLs(urls),
+              case .sandboxedFiles = content.payload else {
+            if let content = ClipboardInspector.contentFromFileURLs(urls) {
+                return printContent(
+                    content,
+                    options: options,
+                    showPrintDialog: showPrintDialog,
+                    persistOptionsOnChange: persistOptionsOnChange
+                )
+            }
+            return .failed("Could not read the selected file(s).")
+        }
+        return .failed("Permission to read the selected file(s) was not granted.")
+    }
+
+    private func requestSandboxAccessAndPrint(
+        urls: [URL],
+        options: PrintFormattingOptions,
+        showPrintDialog: Bool,
+        persistOptionsOnChange: ((PrintFormattingOptions) -> Void)?
+    ) -> PrintResult {
+        let names = urls.map(\.lastPathComponent).prefix(3).joined(separator: ", ")
+        let directory = urls.first?.deletingLastPathComponent()
+        let message = "macOS App Sandbox requires one-time permission to read \(names). Select \(urls.count == 1 ? "the file" : "the files") and click Print."
+        return chooseFilesAndPrint(
+            initialDirectory: directory,
+            message: message,
+            options: options,
+            showPrintDialog: showPrintDialog,
+            persistOptionsOnChange: persistOptionsOnChange
+        )
     }
 
     private func presentEmptyClipboardAlert() {
