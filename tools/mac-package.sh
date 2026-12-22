@@ -104,7 +104,10 @@ case "${1:-}" in
          -derivedDataPath out/DerivedData \
          CODE_SIGN_IDENTITY=- \
          CODE_SIGNING_ALLOWED=YES \
-         test
+         'LD_RUNPATH_SEARCH_PATHS=$(inherited) @loader_path/../../../../MacOS' \
+         build-for-testing
+      "$(xcode-select -p)/usr/bin/xctest" \
+         "$PWD/out/DerivedData/Build/Products/Debug/ClipboardPrintr.app/Contents/PlugIns/ClipboardPrintrTests.xctest"
       ;;
 
    build)
