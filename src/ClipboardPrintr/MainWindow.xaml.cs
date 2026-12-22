@@ -269,7 +269,7 @@ public sealed partial class MainWindow : Window, IDisposable
          return;
       }
 
-      _renderedHtml = PrintDocumentFormatter.RenderHtmlDocument(snapshot, _activeFormatting, DateTimeOffset.Now);
+      _renderedHtml = PrintDocumentFormatter.FormatHtmlDocument(snapshot, _activeFormatting, DateTimeOffset.Now);
       if(_webViewReady)
       {
          PreviewWebView.NavigateToString(_renderedHtml);

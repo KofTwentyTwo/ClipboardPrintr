@@ -104,10 +104,7 @@ function Get-ReleaseAttestationPlan
                repository = $repository
                ref        = $tag
             }
-            resolvedDependencies = @([ordered]@{
-               uri    = "git+$repository@$tag"
-               digest = @{ gitCommit = $Revision }
-            })
+            resolvedDependencies = @([ordered]@{ uri = "git+$repository@$tag"; digest = @{ gitCommit = $Revision } })
          }
          runDetails      = [ordered]@{
             builder  = @{ id = $Builder }

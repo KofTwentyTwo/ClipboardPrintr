@@ -16,7 +16,7 @@ namespace ClipboardPrintr.Core.Formatting;
 public static class SyntaxHighlighter
 {
    /// <summary>Reserved words highlighted across supported languages.</summary>
-   private static readonly HashSet<string> CommonKeywords = new(StringComparer.Ordinal)
+   private static readonly HashSet<string> s_commonKeywords = new(StringComparer.Ordinal)
    {
       "func", "let", "var", "struct", "class", "enum", "protocol", "extension",
       "import", "return", "if", "else", "guard", "switch", "case", "default",
@@ -57,90 +57,27 @@ public static class SyntaxHighlighter
 
       while(index < code.Length)
       {
+         if(!isJson && TryAppendComment(builder, code, ref index, isHashCommentLang, isSql))
+         {
+            continue;
+         }
+
          char ch = code[index];
-
-         // Line comments: //, #, or --
-         if(!isJson && ((ch == '/' && index + 1 < code.Length && code[index + 1] == '/')
-            || (isHashCommentLang && ch == '#')
-            || (isSql && ch == '-' && index + 1 < code.Length && code[index + 1] == '-')))
-         {
-            int end = code.IndexOf('\n', index);
-            if(end < 0)
-            {
-               end = code.Length;
-            }
-
-            AppendToken(builder, "tok-comment", code[index..end]);
-            index = end;
-            continue;
-         }
-
-         // Block comments: /* ... */
-         if(!isJson && ch == '/' && index + 1 < code.Length && code[index + 1] == '*')
-         {
-            int close = code.IndexOf("*/", index + 2, StringComparison.Ordinal);
-            int end = close >= 0 ? close + 2 : code.Length;
-            AppendToken(builder, "tok-comment", code[index..end]);
-            index = end;
-            continue;
-         }
-
-         // Double or single quoted strings (plus JSON property keys).
          if(ch == '"' || (!isJson && ch == '\''))
          {
-            int end = ScanQuotedString(code, index, ch);
-            string literal = code[index..end];
-            if(isJson && ch == '"' && IsFollowedByColon(code, end))
-            {
-               AppendToken(builder, "tok-key", literal);
-            }
-            else
-            {
-               AppendToken(builder, "tok-string", literal);
-            }
-
-            index = end;
+            index = AppendQuotedLiteral(builder, code, index, ch, isJson);
             continue;
          }
 
-         // Numeric literals.
          if(char.IsAsciiDigit(ch))
          {
-            int end = index + 1;
-            while(end < code.Length && (char.IsAsciiDigit(code[end]) || code[end] == '.'))
-            {
-               end++;
-            }
-
-            AppendToken(builder, "tok-number", code[index..end]);
-            index = end;
+            index = AppendNumericLiteral(builder, code, index);
             continue;
          }
 
-         // Identifiers, keywords, and PascalCase type names.
          if(char.IsAsciiLetter(ch) || ch == '_')
          {
-            int end = index + 1;
-            while(end < code.Length && (char.IsAsciiLetterOrDigit(code[end]) || code[end] == '_'))
-            {
-               end++;
-            }
-
-            string word = code[index..end];
-            if(CommonKeywords.Contains(word))
-            {
-               AppendToken(builder, "tok-keyword", word);
-            }
-            else if(!isJson && word.Length >= 2 && char.IsAsciiLetterUpper(word[0]))
-            {
-               AppendToken(builder, "tok-type", word);
-            }
-            else
-            {
-               builder.Append(WebUtility.HtmlEncode(word));
-            }
-
-            index = end;
+            index = AppendIdentifierToken(builder, code, index, isJson);
             continue;
          }
 
@@ -149,6 +86,94 @@ public static class SyntaxHighlighter
       }
 
       return builder.ToString();
+   }
+
+
+
+   /// <summary>Attempts to scan and append a line or block comment starting at <paramref name="index"/>.</summary>
+   private static bool TryAppendComment(StringBuilder builder, string code, ref int index, bool isHashCommentLang, bool isSql)
+   {
+      char ch = code[index];
+      if((ch == '/' && index + 1 < code.Length && code[index + 1] == '/')
+         || (isHashCommentLang && ch == '#')
+         || (isSql && ch == '-' && index + 1 < code.Length && code[index + 1] == '-'))
+      {
+         int end = code.IndexOf('\n', index);
+         if(end < 0)
+         {
+            end = code.Length;
+         }
+
+         AppendToken(builder, "tok-comment", code[index..end]);
+         index = end;
+         return true;
+      }
+
+      if(ch == '/' && index + 1 < code.Length && code[index + 1] == '*')
+      {
+         int close = code.IndexOf("*/", index + 2, StringComparison.Ordinal);
+         int end = close >= 0 ? close + 2 : code.Length;
+         AppendToken(builder, "tok-comment", code[index..end]);
+         index = end;
+         return true;
+      }
+
+      return false;
+   }
+
+
+
+   /// <summary>Appends a single- or double-quoted literal (or JSON property key) and returns the next cursor.</summary>
+   private static int AppendQuotedLiteral(StringBuilder builder, string code, int index, char quote, bool isJson)
+   {
+      int end = ScanQuotedString(code, index, quote);
+      string literal = code[index..end];
+      string tokenClass = isJson && quote == '"' && IsFollowedByColon(code, end) ? "tok-key" : "tok-string";
+      AppendToken(builder, tokenClass, literal);
+      return end;
+   }
+
+
+
+   /// <summary>Appends a numeric literal token and returns the next cursor.</summary>
+   private static int AppendNumericLiteral(StringBuilder builder, string code, int index)
+   {
+      int end = index + 1;
+      while(end < code.Length && (char.IsAsciiDigit(code[end]) || code[end] == '.'))
+      {
+         end++;
+      }
+
+      AppendToken(builder, "tok-number", code[index..end]);
+      return end;
+   }
+
+
+
+   /// <summary>Appends a keyword, type name, or plain identifier and returns the next cursor.</summary>
+   private static int AppendIdentifierToken(StringBuilder builder, string code, int index, bool isJson)
+   {
+      int end = index + 1;
+      while(end < code.Length && (char.IsAsciiLetterOrDigit(code[end]) || code[end] == '_'))
+      {
+         end++;
+      }
+
+      string word = code[index..end];
+      if(s_commonKeywords.Contains(word))
+      {
+         AppendToken(builder, "tok-keyword", word);
+      }
+      else if(!isJson && word.Length >= 2 && char.IsAsciiLetterUpper(word[0]))
+      {
+         AppendToken(builder, "tok-type", word);
+      }
+      else
+      {
+         builder.Append(WebUtility.HtmlEncode(word));
+      }
+
+      return end;
    }
 
 

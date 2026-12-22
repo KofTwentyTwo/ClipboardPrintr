@@ -37,7 +37,7 @@ public static class CliRunner
       if(args[0] is "-v" or "--version" or "version")
       {
          Assembly assembly = Assembly.GetEntryAssembly() ?? typeof(CliRunner).Assembly;
-         stdout.WriteLine($"ClipboardPrintr {BuildVersion.Format(assembly)}");
+         stdout.WriteLine($"ClipboardPrintr {BuildVersion.Describe(assembly)}");
          return 0;
       }
 
@@ -99,73 +99,9 @@ public static class CliRunner
    /// <summary>Formats text from a file or stdin into a standalone print-ready HTML document.</summary>
    private static int RunFormat(string[] args, TextReader stdin, TextWriter stdout, TextWriter stderr)
    {
-      PrintFormattingOptions options = PrintFormattingOptions.CreateDefault();
-      string? inputPath = null;
-      string? outputPath = null;
-
-      for(int index = 0; index < args.Length; index++)
+      if(!TryParseFormatArgs(args, stderr, out PrintFormattingOptions options, out string? inputPath, out string? outputPath))
       {
-         string arg = args[index];
-         switch(arg.ToLowerInvariant())
-         {
-            case "--style":
-               if(index + 1 >= args.Length || !Enum.TryParse(args[++index], ignoreCase: true, out TextFormattingStyle style))
-               {
-                  return Fail(stderr, "Expected --style <auto|document|editorial|code|compact>.");
-               }
-
-               options.TextStyle = style;
-               break;
-
-            case "--margins":
-               if(index + 1 >= args.Length || !Enum.TryParse(args[++index], ignoreCase: true, out MarginPreset margins))
-               {
-                  return Fail(stderr, "Expected --margins <narrow|standard|wide>.");
-               }
-
-               options.Margins = margins;
-               break;
-
-            case "--fontsize":
-               if(index + 1 >= args.Length || !Enum.TryParse(args[++index], ignoreCase: true, out FontSizePreset fontSize))
-               {
-                  return Fail(stderr, "Expected --fontsize <small|medium|large|extralarge>.");
-               }
-
-               options.FontSize = fontSize;
-               break;
-
-            case "--linenumbers":
-               options.ShowCodeLineNumbers = true;
-               break;
-
-            case "--no-header":
-               options.ShowHeader = false;
-               break;
-
-            case "--no-page-numbers":
-               options.ShowPageNumbers = false;
-               break;
-
-            case "--out":
-            case "-o":
-               if(index + 1 >= args.Length)
-               {
-                  return Fail(stderr, "Expected an output file path after --out.");
-               }
-
-               outputPath = args[++index];
-               break;
-
-            default:
-               if(inputPath is null && !arg.StartsWith('-'))
-               {
-                  inputPath = arg;
-                  break;
-               }
-
-               return Fail(stderr, $"Unexpected argument '{arg}' for format.");
-         }
+         return 1;
       }
 
       if(!TryReadInput(inputPath, stdin, stderr, out string? text, out string? fileName))
@@ -185,6 +121,105 @@ public static class CliRunner
       }
 
       return 0;
+   }
+
+
+
+   /// <summary>Parses command-line flags for the <c>format</c> subcommand.</summary>
+   private static bool TryParseFormatArgs(
+      string[] args,
+      TextWriter stderr,
+      out PrintFormattingOptions options,
+      out string? inputPath,
+      out string? outputPath)
+   {
+      options = PrintFormattingOptions.CreateDefault();
+      inputPath = null;
+      outputPath = null;
+
+      for(int index = 0; index < args.Length; index++)
+      {
+         string arg = args[index];
+         if(!TryApplyFormatToken(args, ref index, arg, options, stderr, ref inputPath, ref outputPath))
+         {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+
+
+   /// <summary>Applies a single <c>format</c> flag or positional input path.</summary>
+   private static bool TryApplyFormatToken(
+      string[] args,
+      ref int index,
+      string arg,
+      PrintFormattingOptions options,
+      TextWriter stderr,
+      ref string? inputPath,
+      ref string? outputPath)
+   {
+      switch(arg.ToLowerInvariant())
+      {
+         case "--style":
+            return TrySetEnumOption(args, ref index, stderr, "Expected --style <auto|document|editorial|code|compact>.", (TextFormattingStyle value) => options.TextStyle = value);
+         case "--margins":
+            return TrySetEnumOption(args, ref index, stderr, "Expected --margins <narrow|standard|wide>.", (MarginPreset value) => options.Margins = value);
+         case "--fontsize":
+            return TrySetEnumOption(args, ref index, stderr, "Expected --fontsize <small|medium|large|extralarge>.", (FontSizePreset value) => options.FontSize = value);
+         case "--linenumbers":
+            options.ShowCodeLineNumbers = true;
+            return true;
+         case "--no-header":
+            options.ShowHeader = false;
+            return true;
+         case "--no-page-numbers":
+            options.ShowPageNumbers = false;
+            return true;
+         case "--out":
+         case "-o":
+            if(index + 1 >= args.Length)
+            {
+               stderr.WriteLine("Expected an output file path after --out.");
+               return false;
+            }
+
+            outputPath = args[++index];
+            return true;
+         default:
+            if(inputPath is null && !arg.StartsWith('-'))
+            {
+               inputPath = arg;
+               return true;
+            }
+
+            stderr.WriteLine($"Unexpected argument '{arg}' for format.");
+            return false;
+      }
+   }
+
+
+
+   /// <summary>Parses an enum option value and invokes <paramref name="assign"/> on success.</summary>
+   private static bool TrySetEnumOption<TEnum>(
+      string[] args,
+      ref int index,
+      TextWriter stderr,
+      string usageMessage,
+      Action<TEnum> assign)
+      where TEnum : struct, Enum
+   {
+      if(index + 1 < args.Length && Enum.TryParse(args[index + 1], ignoreCase: true, out TEnum value))
+      {
+         index++;
+         assign(value);
+         return true;
+      }
+
+      stderr.WriteLine(usageMessage);
+      return false;
    }
 
 

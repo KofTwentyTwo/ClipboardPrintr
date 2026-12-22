@@ -64,10 +64,7 @@ $inventory = [ordered]@{
          type    = 'application'
          name    = Split-Path -Leaf $Artifact
          version = $Version
-         hashes  = @(@{
-            alg     = 'SHA-256'
-            content = (Get-FileHash -LiteralPath $Artifact -Algorithm SHA256).Hash.ToLowerInvariant()
-         })
+         hashes  = @(@{ alg = 'SHA-256'; content = (Get-FileHash -LiteralPath $Artifact -Algorithm SHA256).Hash.ToLowerInvariant() })
       }
    }
    components  = $components

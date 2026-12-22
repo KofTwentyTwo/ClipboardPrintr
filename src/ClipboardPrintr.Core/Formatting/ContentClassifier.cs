@@ -35,78 +35,39 @@ public static partial class ContentClassifier
          return new ClassificationResult(ClipboardContentKind.Empty);
       }
 
-      string bounded = text.Length > MaximumInspectionLength
-         ? text[..MaximumInspectionLength]
-         : text;
-      string trimmed = bounded.Trim();
-
-      // 1. Check file extension hints first when copied from a file.
-      if(!string.IsNullOrWhiteSpace(fileName))
+      if(ClassifyByExtension(fileName) is { } extResult)
       {
-         string extension = Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant();
-         string? extLanguage = LanguageFromExtension(extension);
-         if(extLanguage is not null)
-         {
-            return string.Equals(extLanguage, "JSON", StringComparison.Ordinal)
-               ? new ClassificationResult(ClipboardContentKind.Json, "JSON")
-               : new ClassificationResult(ClipboardContentKind.Code, extLanguage);
-         }
-
-         if(extension is "md" or "markdown" or "mdown" or "mkd")
-         {
-            return new ClassificationResult(ClipboardContentKind.Markdown);
-         }
-
-         if(extension is "csv" or "tsv")
-         {
-            return new ClassificationResult(ClipboardContentKind.Tabular);
-         }
+         return extResult;
       }
 
-      // 2. Single-line web or mailto URL.
-      if(!trimmed.Contains('\n', StringComparison.Ordinal)
-         && !trimmed.Contains('\r', StringComparison.Ordinal)
-         && !trimmed.Contains(' ', StringComparison.Ordinal)
-         && Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri)
-         && (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase)
-            || uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
-            || uri.Scheme.Equals("mailto", StringComparison.OrdinalIgnoreCase)
-            || uri.Scheme.Equals("ftp", StringComparison.OrdinalIgnoreCase))
-         && (!string.IsNullOrEmpty(uri.Host) || uri.Scheme.Equals("mailto", StringComparison.OrdinalIgnoreCase)))
+      string bounded = text.Length > MaximumInspectionLength ? text[..MaximumInspectionLength] : text;
+      string trimmed = bounded.Trim();
+
+      if(IsSingleLineUrl(trimmed))
       {
          return new ClassificationResult(ClipboardContentKind.Url);
       }
 
-      // 3. Valid JSON object or array.
-      if((trimmed.StartsWith('{') && trimmed.EndsWith('}'))
-         || (trimmed.StartsWith('[') && trimmed.EndsWith(']')))
+      if(((trimmed.StartsWith('{') && trimmed.EndsWith('}')) || (trimmed.StartsWith('[') && trimmed.EndsWith(']')))
+         && IsValidJson(trimmed))
       {
-         if(IsValidJson(trimmed))
-         {
-            return new ClassificationResult(ClipboardContentKind.Json, "JSON");
-         }
+         return new ClassificationResult(ClipboardContentKind.Json, "JSON");
       }
 
-      // 4. Tab-separated tabular data (e.g. copied from Excel, Numbers, or Sheets).
       if(LooksLikeTabular(trimmed))
       {
          return new ClassificationResult(ClipboardContentKind.Tabular);
       }
 
-      // 5. Source code heuristics.
       string? detectedLanguage = DetectCodeLanguage(trimmed);
       if(detectedLanguage is not null)
       {
          return new ClassificationResult(ClipboardContentKind.Code, detectedLanguage);
       }
 
-      // 6. Markdown heuristics.
-      if(LooksLikeMarkdown(trimmed))
-      {
-         return new ClassificationResult(ClipboardContentKind.Markdown);
-      }
-
-      return new ClassificationResult(ClipboardContentKind.PlainText);
+      return LooksLikeMarkdown(trimmed)
+         ? new ClassificationResult(ClipboardContentKind.Markdown)
+         : new ClassificationResult(ClipboardContentKind.PlainText);
    }
 
 
@@ -187,12 +148,55 @@ public static partial class ContentClassifier
 
 
 
+   /// <summary>Classifies content directly from a known source filename extension when available.</summary>
+   private static ClassificationResult? ClassifyByExtension(string? fileName)
+   {
+      if(string.IsNullOrWhiteSpace(fileName))
+      {
+         return null;
+      }
+
+      string extension = Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant();
+      string? extLanguage = LanguageFromExtension(extension);
+      if(extLanguage is not null)
+      {
+         return string.Equals(extLanguage, "JSON", StringComparison.Ordinal)
+            ? new ClassificationResult(ClipboardContentKind.Json, "JSON")
+            : new ClassificationResult(ClipboardContentKind.Code, extLanguage);
+      }
+
+      if(extension is "md" or "markdown" or "mdown" or "mkd")
+      {
+         return new ClassificationResult(ClipboardContentKind.Markdown);
+      }
+
+      return extension is "csv" or "tsv"
+         ? new ClassificationResult(ClipboardContentKind.Tabular)
+         : null;
+   }
+
+
+
+   /// <summary>Checks whether <paramref name="trimmed"/> is a single-line HTTP, HTTPS, FTP, or mailto URL.</summary>
+   private static bool IsSingleLineUrl(string trimmed) =>
+      !trimmed.Contains('\n', StringComparison.Ordinal)
+      && !trimmed.Contains('\r', StringComparison.Ordinal)
+      && !trimmed.Contains(' ', StringComparison.Ordinal)
+      && Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri)
+      && (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase)
+         || uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
+         || uri.Scheme.Equals("mailto", StringComparison.OrdinalIgnoreCase)
+         || uri.Scheme.Equals("ftp", StringComparison.OrdinalIgnoreCase))
+      && (!string.IsNullOrEmpty(uri.Host) || uri.Scheme.Equals("mailto", StringComparison.OrdinalIgnoreCase));
+
+
+
    /// <summary>Checks whether <paramref name="trimmed"/> parses as a valid JSON document.</summary>
    private static bool IsValidJson(string trimmed)
    {
       try
       {
-         using JsonDocument document = JsonDocument.Parse(trimmed);
+         using var document = JsonDocument.Parse(trimmed);
          return document.RootElement.ValueKind is JsonValueKind.Object or JsonValueKind.Array;
       }
       catch(JsonException)
@@ -290,143 +294,20 @@ public static partial class ContentClassifier
    private static string? DetectCodeLanguage(string text)
    {
       string[] lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-      if(lines.Length > 0 && lines[0].StartsWith("#!", StringComparison.Ordinal))
+      if(DetectShebangLanguage(lines) is { } shebang)
       {
-         if(lines[0].Contains("python", StringComparison.OrdinalIgnoreCase))
-         {
-            return "Python";
-         }
-
-         if(lines[0].Contains("node", StringComparison.OrdinalIgnoreCase))
-         {
-            return "JavaScript";
-         }
-
-         if(lines[0].Contains("ruby", StringComparison.OrdinalIgnoreCase))
-         {
-            return "Ruby";
-         }
-
-         return "Shell";
+         return shebang;
       }
 
-      bool hasMarkdownHeadings = lines.Any(line => MarkdownUpperHeadingRegex().IsMatch(line));
-      if(hasMarkdownHeadings && text.Contains("```", StringComparison.Ordinal))
+      if(lines.Any(line => MarkdownUpperHeadingRegex().IsMatch(line))
+         && text.Contains("```", StringComparison.Ordinal))
       {
          return null;
       }
 
       var scores = new Dictionary<string, int>(StringComparer.Ordinal);
-      // Adds points to a candidate language score.
-      void AddScore(string language, int points)
-      {
-         scores[language] = scores.GetValueOrDefault(language) + points;
-      }
-
-      if(text.Contains("import Foundation", StringComparison.Ordinal)
-         || text.Contains("import SwiftUI", StringComparison.Ordinal)
-         || text.Contains("import AppKit", StringComparison.Ordinal))
-      {
-         AddScore("Swift", 4);
-      }
-
-      if(SwiftDeclRegex().IsMatch(text))
-      {
-         AddScore("Swift", 3);
-      }
-
-      if(GuardLetRegex().IsMatch(text))
-      {
-         AddScore("Swift", 3);
-      }
-
-      if(CSharpDeclRegex().IsMatch(text))
-      {
-         AddScore("C#", 4);
-      }
-
-      if(PythonDefRegex().IsMatch(text))
-      {
-         AddScore("Python", 4);
-      }
-
-      if(PythonImportRegex().IsMatch(text))
-      {
-         AddScore("Python", 3);
-      }
-
-      if(text.Contains("if __name__ == \"__main__\":", StringComparison.Ordinal)
-         || text.Contains("if __name__ == '__main__':", StringComparison.Ordinal))
-      {
-         AddScore("Python", 4);
-      }
-
-      if(JsVarRegex().IsMatch(text))
-      {
-         AddScore("JavaScript", 2);
-      }
-
-      if(JsFuncRegex().IsMatch(text))
-      {
-         AddScore("JavaScript", 3);
-      }
-
-      if(text.Contains("=> {", StringComparison.Ordinal) || text.Contains("console.log(", StringComparison.Ordinal))
-      {
-         AddScore("JavaScript", 3);
-      }
-
-      if(TsInterfaceRegex().IsMatch(text)
-         || text.Contains(": string", StringComparison.Ordinal)
-         || text.Contains(": number", StringComparison.Ordinal))
-      {
-         AddScore("TypeScript", 4);
-      }
-
-      if(SqlSelectRegex().IsMatch(text))
-      {
-         AddScore("SQL", 4);
-      }
-
-      if(SqlDmlRegex().IsMatch(text))
-      {
-         AddScore("SQL", 4);
-      }
-
-      if(ShellCommandRegex().IsMatch(text))
-      {
-         AddScore("Shell", 3);
-      }
-
-      if(RustFnRegex().IsMatch(text))
-      {
-         AddScore("Rust", 4);
-      }
-
-      if(GoPackageRegex().IsMatch(text) && text.Contains("func ", StringComparison.Ordinal))
-      {
-         AddScore("Go", 5);
-      }
-
-      if(text.Contains("#include <", StringComparison.Ordinal))
-      {
-         AddScore("C/C++", 4);
-      }
-
-      if(text.StartsWith('<') && ClosingTagRegex().IsMatch(text))
-      {
-         bool isHtml = text.Contains("<html", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("<div", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("<body", StringComparison.OrdinalIgnoreCase);
-         AddScore(isHtml ? "HTML" : "XML", 4);
-      }
-
-      int braceCount = text.Count(ch => ch is '{' or '}');
-      int semiLineCount = lines.Count(line => line.TrimEnd().EndsWith(';'));
-      if(braceCount >= 4 && semiLineCount >= 2)
-      {
-         AddScore("Code", 3);
-      }
+      ScoreApplicationLanguages(text, scores);
+      ScoreScriptingAndSystemsLanguages(text, lines, scores);
 
       KeyValuePair<string, int> best = scores.OrderByDescending(pair => pair.Value).FirstOrDefault();
       return best.Value >= 3 ? best.Key : null;
@@ -434,127 +315,263 @@ public static partial class ContentClassifier
 
 
 
+   /// <summary>Identifies a script language from a leading Unix shebang line if present.</summary>
+   private static string? DetectShebangLanguage(string[] lines)
+   {
+      if(lines.Length == 0 || !lines[0].StartsWith("#!", StringComparison.Ordinal))
+      {
+         return null;
+      }
+
+      if(lines[0].Contains("python", StringComparison.OrdinalIgnoreCase))
+      {
+         return "Python";
+      }
+
+      if(lines[0].Contains("node", StringComparison.OrdinalIgnoreCase))
+      {
+         return "JavaScript";
+      }
+
+      return lines[0].Contains("ruby", StringComparison.OrdinalIgnoreCase) ? "Ruby" : "Shell";
+   }
+
+
+
+   /// <summary>Accumulates heuristic scores for Swift, C#, Python, JavaScript, and TypeScript.</summary>
+   private static void ScoreApplicationLanguages(string text, Dictionary<string, int> scores)
+   {
+      if(text.Contains("import Foundation", StringComparison.Ordinal)
+         || text.Contains("import SwiftUI", StringComparison.Ordinal)
+         || text.Contains("import AppKit", StringComparison.Ordinal))
+      {
+         AddScore(scores, "Swift", 4);
+      }
+
+      if(SwiftDeclRegex().IsMatch(text))
+      {
+         AddScore(scores, "Swift", 3);
+      }
+
+      if(GuardLetRegex().IsMatch(text))
+      {
+         AddScore(scores, "Swift", 3);
+      }
+
+      if(CSharpDeclRegex().IsMatch(text))
+      {
+         AddScore(scores, "C#", 4);
+      }
+
+      if(PythonDefRegex().IsMatch(text))
+      {
+         AddScore(scores, "Python", 4);
+      }
+
+      if(PythonImportRegex().IsMatch(text))
+      {
+         AddScore(scores, "Python", 3);
+      }
+
+      if(text.Contains("if __name__ == \"__main__\":", StringComparison.Ordinal)
+         || text.Contains("if __name__ == '__main__':", StringComparison.Ordinal))
+      {
+         AddScore(scores, "Python", 4);
+      }
+
+      if(JsVarRegex().IsMatch(text))
+      {
+         AddScore(scores, "JavaScript", 2);
+      }
+
+      if(JsFuncRegex().IsMatch(text) || text.Contains("=> {", StringComparison.Ordinal) || text.Contains("console.log(", StringComparison.Ordinal))
+      {
+         AddScore(scores, "JavaScript", 3);
+      }
+
+      if(TsInterfaceRegex().IsMatch(text)
+         || text.Contains(": string", StringComparison.Ordinal)
+         || text.Contains(": number", StringComparison.Ordinal))
+      {
+         AddScore(scores, "TypeScript", 4);
+      }
+   }
+
+
+
+   /// <summary>Accumulates heuristic scores for SQL, Shell, Rust, Go, C/C++, HTML/XML, and generic braced code.</summary>
+   private static void ScoreScriptingAndSystemsLanguages(string text, string[] lines, Dictionary<string, int> scores)
+   {
+      if(SqlSelectRegex().IsMatch(text) || SqlDmlRegex().IsMatch(text))
+      {
+         AddScore(scores, "SQL", 4);
+      }
+
+      if(ShellCommandRegex().IsMatch(text))
+      {
+         AddScore(scores, "Shell", 3);
+      }
+
+      if(RustFnRegex().IsMatch(text))
+      {
+         AddScore(scores, "Rust", 4);
+      }
+
+      if(GoPackageRegex().IsMatch(text) && text.Contains("func ", StringComparison.Ordinal))
+      {
+         AddScore(scores, "Go", 5);
+      }
+
+      if(text.Contains("#include <", StringComparison.Ordinal))
+      {
+         AddScore(scores, "C/C++", 4);
+      }
+
+      if(text.StartsWith('<') && ClosingTagRegex().IsMatch(text))
+      {
+         bool isHtml = text.Contains("<html", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("<div", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("<body", StringComparison.OrdinalIgnoreCase);
+         AddScore(scores, isHtml ? "HTML" : "XML", 4);
+      }
+
+      int braceCount = text.Count(ch => ch is '{' or '}');
+      int semiLineCount = lines.Count(line => line.TrimEnd().EndsWith(';'));
+      if(braceCount >= 4 && semiLineCount >= 2)
+      {
+         AddScore(scores, "Code", 3);
+      }
+   }
+
+
+
+   /// <summary>Adds heuristic weight to a language entry in <paramref name="scores"/>.</summary>
+   private static void AddScore(Dictionary<string, int> scores, string language, int points) =>
+      scores[language] = scores.GetValueOrDefault(language) + points;
+
+
+
    /// <summary>Matches ATX Markdown headings.</summary>
-   [GeneratedRegex(@"^#{1,6}\s+\S", RegexOptions.None, 500)]
+   [GeneratedRegex(@"^#{1,6}\s+\S", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex AtxHeadingRegex();
 
 
 
    /// <summary>Matches Markdown headings starting with an uppercase word.</summary>
-   [GeneratedRegex(@"^#{1,4}\s+[A-Z]", RegexOptions.None, 500)]
+   [GeneratedRegex(@"^#{1,4}\s+[A-Z]", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex MarkdownUpperHeadingRegex();
 
 
 
    /// <summary>Matches Markdown bold spans.</summary>
-   [GeneratedRegex(@"\*\*[^*\n]+\*\*", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\*\*[^*\n]+\*\*", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex BoldRegex();
 
 
 
    /// <summary>Matches Markdown HTTP/HTTPS links.</summary>
-   [GeneratedRegex(@"\[[^\]\n]+\]\(https?://[^)\s]+\)", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\[[^\]\n]+\]\(https?://[^)\s]+\)", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex MarkdownLinkRegex();
 
 
 
    /// <summary>Matches Markdown inline code spans.</summary>
-   [GeneratedRegex(@"`[^`\n]+`", RegexOptions.None, 500)]
+   [GeneratedRegex(@"`[^`\n]+`", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex InlineCodeRegex();
 
 
 
    /// <summary>Matches bullet or numbered Markdown list items.</summary>
-   [GeneratedRegex(@"^([-*+]|\d+\.)\s+\S", RegexOptions.None, 500)]
+   [GeneratedRegex(@"^(?:[-*+]|\d+\.)\s+\S", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex ListItemRegex();
 
 
 
    /// <summary>Matches Markdown pipe table separator lines.</summary>
-   [GeneratedRegex(@"^\|?[\s:-]+\|[\s|:-]+$", RegexOptions.None, 500)]
+   [GeneratedRegex(@"^\|?[\s:-]+\|[\s|:-]+$", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex MarkdownTableSeparatorRegex();
 
 
 
    /// <summary>Matches Swift declaration keywords.</summary>
-   [GeneratedRegex(@"\b(func|struct|enum|protocol|extension)\s+\w+", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\b(?:func|struct|enum|protocol|extension)\s+\w+", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex SwiftDeclRegex();
 
 
 
    /// <summary>Matches Swift guard-let bindings.</summary>
-   [GeneratedRegex(@"\bguard\s+let\b", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\bguard\s+let\b", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex GuardLetRegex();
 
 
 
    /// <summary>Matches C# namespace or type declarations.</summary>
-   [GeneratedRegex(@"(?m)^\s*(?:namespace\s+[\w.]+|(?:public|internal|private)\s+(?:sealed\s+|static\s+|partial\s+)*(?:class|record|struct|interface)\s+\w+)", RegexOptions.None, 500)]
+   [GeneratedRegex(@"(?m)^\s*(?:namespace\s+[\w.]+|(?:public|internal|private)\s+(?:sealed\s+|static\s+|partial\s+)*(?:class|record|struct|interface)\s+\w+)", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex CSharpDeclRegex();
 
 
 
    /// <summary>Matches Python function definitions.</summary>
-   [GeneratedRegex(@"(?m)^\s*def\s+\w+\s*\(", RegexOptions.None, 500)]
+   [GeneratedRegex(@"(?m)^\s*def\s+\w+\s*\(", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex PythonDefRegex();
 
 
 
    /// <summary>Matches Python from-import statements.</summary>
-   [GeneratedRegex(@"(?m)^\s*from\s+[\w.]+\s+import\s+", RegexOptions.None, 500)]
+   [GeneratedRegex(@"(?m)^\s*from\s+[\w.]+\s+import\s+", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex PythonImportRegex();
 
 
 
    /// <summary>Matches JavaScript or TypeScript variable bindings.</summary>
-   [GeneratedRegex(@"\b(const|let|var)\s+\w+\s*(:|=)", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\b(?:const|let|var)\s+\w+\s*(?::|=)", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex JsVarRegex();
 
 
 
    /// <summary>Matches JavaScript function declarations.</summary>
-   [GeneratedRegex(@"\bfunction\s+\w+\s*\(", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\bfunction\s+\w+\s*\(", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex JsFuncRegex();
 
 
 
    /// <summary>Matches TypeScript interface declarations.</summary>
-   [GeneratedRegex(@"\binterface\s+\w+\s*\{", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\binterface\s+\w+\s*\{", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex TsInterfaceRegex();
 
 
 
    /// <summary>Matches SQL SELECT-FROM statements.</summary>
-   [GeneratedRegex(@"\bSELECT\b.+\bFROM\b", RegexOptions.IgnoreCase | RegexOptions.Singleline, 500)]
+   [GeneratedRegex(@"\bSELECT\b.+\bFROM\b", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.ExplicitCapture, 500)]
    private static partial Regex SqlSelectRegex();
 
 
 
    /// <summary>Matches SQL DDL and DML statements.</summary>
-   [GeneratedRegex(@"\b(CREATE TABLE|INSERT INTO|UPDATE\s+\w+\s+SET|ALTER TABLE)\b", RegexOptions.IgnoreCase, 500)]
+   [GeneratedRegex(@"\b(?:CREATE TABLE|INSERT INTO|UPDATE\s+\w+\s+SET|ALTER TABLE)\b", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, 500)]
    private static partial Regex SqlDmlRegex();
 
 
 
    /// <summary>Matches common shell commands.</summary>
-   [GeneratedRegex(@"(?m)^\s*(export\s+\w+=|curl\s+-|git\s+\w+|brew\s+\w+|docker\s+\w+|npm\s+\w+|sudo\s+)", RegexOptions.None, 500)]
+   [GeneratedRegex(@"(?m)^\s*(?:export\s+\w+=|curl\s+-|git\s+\w+|brew\s+\w+|docker\s+\w+|npm\s+\w+|sudo\s+)", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex ShellCommandRegex();
 
 
 
    /// <summary>Matches Rust function definitions.</summary>
-   [GeneratedRegex(@"(?m)^\s*fn\s+\w+\s*\(", RegexOptions.None, 500)]
+   [GeneratedRegex(@"(?m)^\s*fn\s+\w+\s*\(", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex RustFnRegex();
 
 
 
    /// <summary>Matches Go package headers.</summary>
-   [GeneratedRegex(@"(?m)^package\s+\w+", RegexOptions.None, 500)]
+   [GeneratedRegex(@"(?m)^package\s+\w+", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex GoPackageRegex();
 
 
 
    /// <summary>Matches XML/HTML closing tags.</summary>
-   [GeneratedRegex(@"</[a-zA-Z][\w:-]*>", RegexOptions.None, 500)]
+   [GeneratedRegex(@"</[a-zA-Z][\w:-]*>", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex ClosingTagRegex();
 }

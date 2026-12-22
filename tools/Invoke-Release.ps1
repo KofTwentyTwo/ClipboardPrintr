@@ -230,7 +230,7 @@ function Get-SignToolPath
 .SYNOPSIS
 Generates THIRD-PARTY-NOTICES.txt from the resolved runtime dependency graph.
 #>
-function Write-ThirdPartyNotices
+function Write-ThirdPartyNotice
 {
    [CmdletBinding()]
    param(
@@ -642,7 +642,7 @@ if($LASTEXITCODE -ne 0) { throw "Signing failed on $File." }
          & (Join-Path $PSScriptRoot 'New-ReleaseInventory.ps1') -Artifact $artifact.FullName -Dependencies $depsFile -Version $product.Version -IncludeVelopack:(!$isCli)
       }
 
-      Write-ThirdPartyNotices -DependenciesPath (Join-Path $signStage 'app/ClipboardPrintr.deps.json') -DestinationPath (Join-Path $distDir 'THIRD-PARTY-NOTICES.txt')
+      Write-ThirdPartyNotice -DependenciesPath (Join-Path $signStage 'app/ClipboardPrintr.deps.json') -DestinationPath (Join-Path $distDir 'THIRD-PARTY-NOTICES.txt')
 
       $buildMeta = [ordered]@{
          tag             = $tag

@@ -30,7 +30,7 @@ public sealed class ParserFuzzTests
    public void UntrustedParsersHandleThreeThousandGeneratedInputsSafely()
    {
       var random = new Random(20261222);
-      PrintFormattingOptions options = PrintFormattingOptions.CreateDefault();
+      var options = PrintFormattingOptions.CreateDefault();
 
       for(int iteration = 0; iteration < 3000; iteration++)
       {

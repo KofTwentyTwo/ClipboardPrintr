@@ -22,7 +22,7 @@ namespace ClipboardPrintr.Platform;
 internal static class WindowsClipboardReader
 {
    /// <summary>Supported image extensions recognized when files are copied or dropped.</summary>
-   private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+   private static readonly HashSet<string> s_imageExtensions = new(StringComparer.OrdinalIgnoreCase)
    {
       ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff",
    };
@@ -97,34 +97,9 @@ internal static class WindowsClipboardReader
          return ClipboardSnapshot.Empty;
       }
 
-      if(files.All(file => ImageExtensions.Contains(Path.GetExtension(file.Name))))
+      if(files.All(file => s_imageExtensions.Contains(Path.GetExtension(file.Name))))
       {
-         var uris = new List<string>(files.Count);
-         bool anyLandscape = false;
-         foreach(StorageFile file in files)
-         {
-            using IRandomAccessStream stream = await file.OpenReadAsync();
-            BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream);
-            anyLandscape |= decoder.PixelWidth > decoder.PixelHeight * 1.1;
-            byte[] bytes = await File.ReadAllBytesAsync(file.Path).ConfigureAwait(false);
-            string mime = Path.GetExtension(file.Name).ToLowerInvariant() switch
-            {
-               ".jpg" or ".jpeg" => "image/jpeg",
-               ".gif" => "image/gif",
-               ".webp" => "image/webp",
-               ".bmp" => "image/bmp",
-               _ => "image/png",
-            };
-            uris.Add($"data:{mime};base64,{Convert.ToBase64String(bytes)}");
-         }
-
-         string title = files.Count == 1 ? files[0].Name : string.Create(CultureInfo.InvariantCulture, $"{files.Count} Images");
-         return new ClipboardSnapshot(
-            ClipboardContentKind.Image,
-            title,
-            string.Create(CultureInfo.InvariantCulture, $"{files.Count} image {(files.Count == 1 ? "file" : "files")}"),
-            ImageDataUris: uris,
-            HasLandscapeImage: anyLandscape);
+         return await SnapshotFromImageFilesAsync(files).ConfigureAwait(false);
       }
 
       if(files.Count == 1)
@@ -157,6 +132,39 @@ internal static class WindowsClipboardReader
          paths.Count == 1 ? files[0].Name : string.Create(CultureInfo.InvariantCulture, $"{paths.Count} Files"),
          string.Create(CultureInfo.InvariantCulture, $"{paths.Count} copied paths"),
          FilePaths: paths);
+   }
+
+
+
+   /// <summary>Builds a multi-image snapshot from one or more image files.</summary>
+   private static async Task<ClipboardSnapshot> SnapshotFromImageFilesAsync(List<StorageFile> files)
+   {
+      var uris = new List<string>(files.Count);
+      bool anyLandscape = false;
+      foreach(StorageFile file in files)
+      {
+         using IRandomAccessStream stream = await file.OpenReadAsync();
+         BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream);
+         anyLandscape |= decoder.PixelWidth > decoder.PixelHeight * 1.1;
+         byte[] bytes = await File.ReadAllBytesAsync(file.Path).ConfigureAwait(false);
+         string mime = Path.GetExtension(file.Name).ToLowerInvariant() switch
+         {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".bmp" => "image/bmp",
+            _ => "image/png",
+         };
+         uris.Add($"data:{mime};base64,{Convert.ToBase64String(bytes)}");
+      }
+
+      string title = files.Count == 1 ? files[0].Name : string.Create(CultureInfo.InvariantCulture, $"{files.Count} Images");
+      return new ClipboardSnapshot(
+         ClipboardContentKind.Image,
+         title,
+         string.Create(CultureInfo.InvariantCulture, $"{files.Count} image {(files.Count == 1 ? "file" : "files")}"),
+         ImageDataUris: uris,
+         HasLandscapeImage: anyLandscape);
    }
 
 

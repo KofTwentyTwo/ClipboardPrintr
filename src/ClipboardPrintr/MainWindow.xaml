@@ -96,8 +96,9 @@
                            <ComboBox x:Name="TextStyleBox" Header="Style" HorizontalAlignment="Stretch" SelectionChanged="Formatting_SelectionChanged">
                               <ComboBoxItem Content="Auto" Tag="Auto" />
                               <ComboBoxItem Content="Clean Document" Tag="Document" />
+                              <ComboBoxItem Content="Editorial Serif" Tag="Editorial" />
                               <ComboBoxItem Content="Code / Monospace" Tag="Code" />
-                              <ComboBoxItem Content="Raw Plain Text" Tag="Plain" />
+                              <ComboBoxItem Content="Compact" Tag="Compact" />
                            </ComboBox>
 
                            <ComboBox x:Name="FontSizeBox" Header="Font Size" HorizontalAlignment="Stretch" SelectionChanged="Formatting_SelectionChanged">

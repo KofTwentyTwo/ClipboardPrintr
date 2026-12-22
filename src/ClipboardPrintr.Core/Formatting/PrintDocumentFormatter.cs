@@ -21,7 +21,22 @@ namespace ClipboardPrintr.Core.Formatting;
 public static partial class PrintDocumentFormatter
 {
    /// <summary>Indented JSON serialization options used when pretty-printing clipboard JSON.</summary>
-   private static readonly JsonWriterOptions PrettyJsonOptions = new() { Indented = true };
+   private static readonly JsonWriterOptions s_prettyJsonOptions = new() { Indented = true };
+
+
+
+   /// <summary>Returns whether <paramref name="snapshot"/> should print in landscape orientation.</summary>
+   public static bool ShouldUseLandscape(ClipboardSnapshot snapshot, PrintFormattingOptions options)
+   {
+      ArgumentNullException.ThrowIfNull(snapshot);
+      ArgumentNullException.ThrowIfNull(options);
+      return options.Orientation switch
+      {
+         PageOrientationPreference.Landscape => true,
+         PageOrientationPreference.Portrait => false,
+         _ => snapshot.HasLandscapeImage,
+      };
+   }
 
 
 
@@ -34,27 +49,9 @@ public static partial class PrintDocumentFormatter
       PrintFormattingOptions safeOptions = options.Clone();
       safeOptions.Sanitize();
 
-      string orientationCss = ResolveOrientation(snapshot, safeOptions);
+      string orientationCss = ShouldUseLandscape(snapshot, safeOptions) ? "landscape" : "portrait";
       string bodyHtml = RenderBodyHtml(snapshot, safeOptions);
       string timestamp = (printedAt ?? DateTimeOffset.Now).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-
-      string fontFamily = safeOptions.TextStyle switch
-      {
-         TextFormattingStyle.Editorial => "'Georgia', 'Cambria', 'Times New Roman', serif",
-         TextFormattingStyle.Code => "'Cascadia Mono', 'Consolas', 'Courier New', monospace",
-         _ => "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif",
-      };
-      double bodyPt = safeOptions.TextStyle == TextFormattingStyle.Compact
-         ? Math.Max(9.0, safeOptions.BodyPointSize - 1.5)
-         : safeOptions.BodyPointSize;
-      double codePt = safeOptions.TextStyle == TextFormattingStyle.Compact
-         ? Math.Max(8.0, safeOptions.CodePointSize - 1.0)
-         : safeOptions.CodePointSize;
-      double lineHeight = safeOptions.TextStyle == TextFormattingStyle.Compact ? 1.22 : 1.45;
-      string marginCss = string.Create(CultureInfo.InvariantCulture, $"{safeOptions.MarginInches:0.##}in");
-      string footerRule = safeOptions.ShowPageNumbers
-         ? "@bottom-right { content: counter(page) \" / \" counter(pages); font-size: 8.5pt; color: #5c6370; }"
-         : string.Empty;
 
       var doc = new StringBuilder(4096);
       doc.AppendLine("<!DOCTYPE html>");
@@ -62,39 +59,7 @@ public static partial class PrintDocumentFormatter
       doc.AppendLine("<head>");
       doc.AppendLine("<meta charset=\"utf-8\" />");
       doc.Append("<title>").Append(WebUtility.HtmlEncode(snapshot.Title)).AppendLine("</title>");
-      doc.AppendLine("<style>");
-      doc.Append("@page { size: ").Append(orientationCss).Append("; margin: ").Append(marginCss).Append(';').Append(footerRule).AppendLine(" }");
-      doc.Append("body { margin: 0; color: #191c22; background: #ffffff; font-family: ").Append(fontFamily)
-         .Append("; font-size: ").Append(string.Create(CultureInfo.InvariantCulture, $"{bodyPt:0.#}pt"))
-         .Append("; line-height: ").Append(string.Create(CultureInfo.InvariantCulture, $"{lineHeight:0.##}")).AppendLine("; }");
-      doc.AppendLine(".doc-header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #d5dae2; padding-bottom: 6pt; margin-bottom: 14pt; color: #4c5564; font-size: 8.5pt; }");
-      doc.AppendLine(".doc-title { font-weight: 600; color: #1f2530; }");
-      doc.AppendLine(".prose { white-space: pre-wrap; overflow-wrap: anywhere; }");
-      doc.Append("pre.code-block { background: #f4f6f9; border: 1px solid #dfe4ec; border-radius: 4pt; padding: 10pt; font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: ")
-         .Append(string.Create(CultureInfo.InvariantCulture, $"{codePt:0.#}pt"))
-         .AppendLine("; line-height: 1.32; white-space: pre-wrap; overflow-wrap: anywhere; }");
-      doc.AppendLine(".line-num { color: #8a94a6; user-select: none; }");
-      doc.AppendLine(".tok-keyword { color: #8f1f85; font-weight: 600; }");
-      doc.AppendLine(".tok-string { color: #b8211f; }");
-      doc.AppendLine(".tok-number { color: #144dad; }");
-      doc.AppendLine(".tok-comment { color: #5c7061; font-style: italic; }");
-      doc.AppendLine(".tok-type { color: #126b78; }");
-      doc.AppendLine(".tok-key { color: #1c478f; font-weight: 600; }");
-      doc.AppendLine("h1 { font-size: 1.75em; margin: 0 0 8pt 0; } h2 { font-size: 1.42em; margin: 14pt 0 6pt 0; } h3 { font-size: 1.22em; margin: 12pt 0 4pt 0; }");
-      doc.AppendLine("blockquote { border-left: 3pt solid #c4ccd8; margin: 8pt 0; padding: 2pt 0 2pt 10pt; color: #475060; }");
-      doc.AppendLine("code.inline { background: #f1f3f7; padding: 1pt 3pt; border-radius: 2pt; font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 0.92em; }");
-      doc.AppendLine("table.data-table { border-collapse: collapse; width: 100%; margin: 8pt 0; font-size: 0.95em; }");
-      doc.AppendLine("table.data-table th, table.data-table td { border: 1px solid #cfd6e0; padding: 5pt 7pt; text-align: left; vertical-align: top; }");
-      doc.AppendLine("table.data-table th { background: #edf1f7; font-weight: 600; }");
-      doc.AppendLine(".url-card { border: 1px solid #d5dae2; border-radius: 6pt; padding: 12pt; background: #f8fafe; }");
-      doc.AppendLine(".url-link { color: #1d4ed8; font-weight: 600; word-break: break-all; }");
-      doc.AppendLine(".image-page { page-break-after: always; text-align: center; } .image-page:last-child { page-break-after: auto; }");
-      doc.AppendLine(".image-fit { max-width: 100%; max-height: 92vh; object-fit: contain; }");
-      doc.AppendLine(".image-fill { width: 100%; height: 92vh; object-fit: cover; }");
-      doc.AppendLine(".image-actual { max-width: none; }");
-      doc.AppendLine(".image-border { border: 1px solid #cfd6e0; padding: 2pt; }");
-      doc.AppendLine(".ink-normalized, .ink-normalized * { color: #191c22 !important; background-color: transparent !important; }");
-      doc.AppendLine("</style>");
+      AppendDocumentStyles(doc, safeOptions, orientationCss);
       doc.AppendLine("</head>");
       doc.AppendLine("<body>");
       if(safeOptions.ShowHeader && !snapshot.IsEmpty)
@@ -122,9 +87,9 @@ public static partial class PrintDocumentFormatter
       ArgumentNullException.ThrowIfNull(text);
       try
       {
-         using JsonDocument document = JsonDocument.Parse(text);
+         using var document = JsonDocument.Parse(text);
          using var stream = new MemoryStream();
-         using(var writer = new Utf8JsonWriter(stream, PrettyJsonOptions))
+         using(var writer = new Utf8JsonWriter(stream, s_prettyJsonOptions))
          {
             document.RootElement.WriteTo(writer);
          }
@@ -152,13 +117,53 @@ public static partial class PrintDocumentFormatter
 
 
 
-   /// <summary>Resolves CSS page orientation based on user preference and image geometry.</summary>
-   private static string ResolveOrientation(ClipboardSnapshot snapshot, PrintFormattingOptions options) => options.Orientation switch
+   /// <summary>Appends the embedded print stylesheet matching the active formatting options.</summary>
+   private static void AppendDocumentStyles(StringBuilder doc, PrintFormattingOptions safeOptions, string orientationCss)
    {
-      PageOrientationPreference.Landscape => "landscape",
-      PageOrientationPreference.Portrait => "portrait",
-      _ => snapshot.HasLandscapeImage ? "landscape" : "portrait",
-   };
+      string fontFamily = safeOptions.TextStyle switch
+      {
+         TextFormattingStyle.Editorial => "'Georgia', 'Cambria', 'Times New Roman', serif",
+         TextFormattingStyle.Code => "'Cascadia Mono', 'Consolas', 'Courier New', monospace",
+         _ => "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif",
+      };
+      double bodyPt = safeOptions.TextStyle == TextFormattingStyle.Compact
+         ? Math.Max(9.0, safeOptions.BodyPointSize - 1.5)
+         : safeOptions.BodyPointSize;
+      double codePt = safeOptions.TextStyle == TextFormattingStyle.Compact
+         ? Math.Max(8.0, safeOptions.CodePointSize - 1.0)
+         : safeOptions.CodePointSize;
+      double lineHeight = safeOptions.TextStyle == TextFormattingStyle.Compact ? 1.22 : 1.45;
+      string marginCss = string.Create(CultureInfo.InvariantCulture, $"{safeOptions.MarginInches:0.##}in");
+      string footerRule = safeOptions.ShowPageNumbers
+         ? "@bottom-right { content: counter(page) \" / \" counter(pages); font-size: 8.5pt; color: #5c6370; }"
+         : string.Empty;
+
+      doc.AppendLine("<style>");
+      doc.Append("@page { size: ").Append(orientationCss).Append("; margin: ").Append(marginCss).Append(';').Append(footerRule).AppendLine(" }");
+      doc.Append("body { margin: 0; color: #191c22; background: #ffffff; font-family: ").Append(fontFamily)
+         .Append("; font-size: ").Append(string.Create(CultureInfo.InvariantCulture, $"{bodyPt:0.#}pt"))
+         .Append("; line-height: ").Append(string.Create(CultureInfo.InvariantCulture, $"{lineHeight:0.##}")).AppendLine("; }");
+      doc.AppendLine(".doc-header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #d5dae2; padding-bottom: 6pt; margin-bottom: 14pt; color: #4c5564; font-size: 8.5pt; }");
+      doc.AppendLine(".doc-title { font-weight: 600; color: #1f2530; }");
+      doc.AppendLine(".prose { white-space: pre-wrap; overflow-wrap: anywhere; }");
+      doc.Append("pre.code-block { background: #f4f6f9; border: 1px solid #dfe4ec; border-radius: 4pt; padding: 10pt; font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: ")
+         .Append(string.Create(CultureInfo.InvariantCulture, $"{codePt:0.#}pt"))
+         .AppendLine("; line-height: 1.32; white-space: pre-wrap; overflow-wrap: anywhere; }");
+      doc.AppendLine(".line-num { color: #8a94a6; user-select: none; }");
+      doc.AppendLine(".tok-keyword { color: #8f1f85; font-weight: 600; } .tok-string { color: #b8211f; } .tok-number { color: #144dad; }");
+      doc.AppendLine(".tok-comment { color: #5c7061; font-style: italic; } .tok-type { color: #126b78; } .tok-key { color: #1c478f; font-weight: 600; }");
+      doc.AppendLine("h1 { font-size: 1.75em; margin: 0 0 8pt 0; } h2 { font-size: 1.42em; margin: 14pt 0 6pt 0; } h3 { font-size: 1.22em; margin: 12pt 0 4pt 0; }");
+      doc.AppendLine("blockquote { border-left: 3pt solid #c4ccd8; margin: 8pt 0; padding: 2pt 0 2pt 10pt; color: #475060; }");
+      doc.AppendLine("code.inline { background: #f1f3f7; padding: 1pt 3pt; border-radius: 2pt; font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 0.92em; }");
+      doc.AppendLine("table.data-table { border-collapse: collapse; width: 100%; margin: 8pt 0; font-size: 0.95em; }");
+      doc.AppendLine("table.data-table th, table.data-table td { border: 1px solid #cfd6e0; padding: 5pt 7pt; text-align: left; vertical-align: top; }");
+      doc.AppendLine("table.data-table th { background: #edf1f7; font-weight: 600; }");
+      doc.AppendLine(".url-card { border: 1px solid #d5dae2; border-radius: 6pt; padding: 12pt; background: #f8fafe; } .url-link { color: #1d4ed8; font-weight: 600; word-break: break-all; }");
+      doc.AppendLine(".image-page { page-break-after: always; text-align: center; } .image-page:last-child { page-break-after: auto; }");
+      doc.AppendLine(".image-fit { max-width: 100%; max-height: 92vh; object-fit: contain; } .image-fill { width: 100%; height: 92vh; object-fit: cover; } .image-actual { max-width: none; }");
+      doc.AppendLine(".image-border { border: 1px solid #cfd6e0; padding: 2pt; } .ink-normalized, .ink-normalized * { color: #191c22 !important; background-color: transparent !important; }");
+      doc.AppendLine("</style>");
+   }
 
 
 
@@ -192,6 +197,14 @@ public static partial class PrintDocumentFormatter
          return $"<div class=\"{wrapperClass}\">{safeHtml}</div>";
       }
 
+      return RenderTextBodyHtml(snapshot, options);
+   }
+
+
+
+   /// <summary>Renders text-based snapshots according to formatting style and detected kind.</summary>
+   private static string RenderTextBodyHtml(ClipboardSnapshot snapshot, PrintFormattingOptions options)
+   {
       string text = (snapshot.Text ?? string.Empty)
          .Replace("\r\n", "\n", StringComparison.Ordinal)
          .Replace('\r', '\n');
@@ -272,8 +285,7 @@ public static partial class PrintDocumentFormatter
 
       while(index < lines.Length)
       {
-         string line = lines[index];
-         string trimmed = line.Trim();
+         string trimmed = lines[index].Trim();
          if(trimmed.Length == 0)
          {
             index++;
@@ -282,44 +294,22 @@ public static partial class PrintDocumentFormatter
 
          if(trimmed.StartsWith("```", StringComparison.Ordinal))
          {
-            string? lang = trimmed.Length > 3 ? trimmed[3..].Trim() : null;
-            index++;
-            var codeLines = new List<string>();
-            while(index < lines.Length && !lines[index].Trim().StartsWith("```", StringComparison.Ordinal))
-            {
-               codeLines.Add(lines[index]);
-               index++;
-            }
-
-            if(index < lines.Length)
-            {
-               index++;
-            }
-
-            output.AppendLine(RenderCodeHtml(string.Join('\n', codeLines), string.IsNullOrEmpty(lang) ? null : lang, showCodeLineNumbers));
+            index = AppendFencedCodeBlock(output, lines, index, showCodeLineNumbers);
             continue;
          }
 
          Match heading = MarkdownHeadingRegex().Match(trimmed);
          if(heading.Success)
          {
-            int level = heading.Groups[1].Value.Length;
-            string headingText = RenderInlineMarkdown(heading.Groups[2].Value);
-            output.Append("<h").Append(level).Append('>').Append(headingText).Append("</h").Append(level).AppendLine(">");
+            int level = heading.Groups["hashes"].Value.Length;
+            output.Append("<h").Append(level).Append('>').Append(RenderInlineMarkdown(heading.Groups["text"].Value)).Append("</h").Append(level).AppendLine(">");
             index++;
             continue;
          }
 
          if(trimmed.StartsWith("> ", StringComparison.Ordinal))
          {
-            var quoteLines = new List<string>();
-            while(index < lines.Length && lines[index].TrimStart().StartsWith("> ", StringComparison.Ordinal))
-            {
-               quoteLines.Add(RenderInlineMarkdown(lines[index].TrimStart()[2..]));
-               index++;
-            }
-
-            output.Append("<blockquote>").Append(string.Join("<br />", quoteLines)).AppendLine("</blockquote>");
+            index = AppendBlockquote(output, lines, index);
             continue;
          }
 
@@ -327,44 +317,19 @@ public static partial class PrintDocumentFormatter
             && trimmed.Contains('|', StringComparison.Ordinal)
             && MarkdownPipeSeparatorRegex().IsMatch(lines[index + 1].Trim()))
          {
-            string[] headers = SplitPipeRow(trimmed);
-            index += 2;
-            var rows = new List<string[]>();
-            while(index < lines.Length && lines[index].Trim().Contains('|', StringComparison.Ordinal))
-            {
-               rows.Add(SplitPipeRow(lines[index].Trim()));
-               index++;
-            }
-
-            output.AppendLine(RenderTableHtml(headers, rows, inlineMarkdown: true));
+            index = AppendMarkdownTable(output, lines, index);
             continue;
          }
 
          if(BulletListRegex().IsMatch(trimmed))
          {
-            output.AppendLine("<ul>");
-            while(index < lines.Length && BulletListRegex().IsMatch(lines[index].Trim()))
-            {
-               string item = BulletListRegex().Replace(lines[index].Trim(), string.Empty);
-               output.Append("<li>").Append(RenderInlineMarkdown(item)).AppendLine("</li>");
-               index++;
-            }
-
-            output.AppendLine("</ul>");
+            index = AppendMarkdownList(output, lines, index, BulletListRegex(), "ul");
             continue;
          }
 
          if(OrderedListRegex().IsMatch(trimmed))
          {
-            output.AppendLine("<ol>");
-            while(index < lines.Length && OrderedListRegex().IsMatch(lines[index].Trim()))
-            {
-               string item = OrderedListRegex().Replace(lines[index].Trim(), string.Empty);
-               output.Append("<li>").Append(RenderInlineMarkdown(item)).AppendLine("</li>");
-               index++;
-            }
-
-            output.AppendLine("</ol>");
+            index = AppendMarkdownList(output, lines, index, OrderedListRegex(), "ol");
             continue;
          }
 
@@ -377,14 +342,89 @@ public static partial class PrintDocumentFormatter
 
 
 
+   /// <summary>Appends a fenced Markdown code block and returns the next line index.</summary>
+   private static int AppendFencedCodeBlock(StringBuilder output, string[] lines, int index, bool showCodeLineNumbers)
+   {
+      string trimmed = lines[index].Trim();
+      string? lang = trimmed.Length > 3 ? trimmed[3..].Trim() : null;
+      index++;
+      var codeLines = new List<string>();
+      while(index < lines.Length && !lines[index].Trim().StartsWith("```", StringComparison.Ordinal))
+      {
+         codeLines.Add(lines[index]);
+         index++;
+      }
+
+      if(index < lines.Length)
+      {
+         index++;
+      }
+
+      output.AppendLine(RenderCodeHtml(string.Join('\n', codeLines), string.IsNullOrEmpty(lang) ? null : lang, showCodeLineNumbers));
+      return index;
+   }
+
+
+
+   /// <summary>Appends consecutive Markdown blockquote lines and returns the next line index.</summary>
+   private static int AppendBlockquote(StringBuilder output, string[] lines, int index)
+   {
+      var quoteLines = new List<string>();
+      while(index < lines.Length && lines[index].TrimStart().StartsWith("> ", StringComparison.Ordinal))
+      {
+         quoteLines.Add(RenderInlineMarkdown(lines[index].TrimStart()[2..]));
+         index++;
+      }
+
+      output.Append("<blockquote>").Append(string.Join("<br />", quoteLines)).AppendLine("</blockquote>");
+      return index;
+   }
+
+
+
+   /// <summary>Appends a Markdown pipe table and returns the next line index.</summary>
+   private static int AppendMarkdownTable(StringBuilder output, string[] lines, int index)
+   {
+      string[] headers = SplitPipeRow(lines[index].Trim());
+      index += 2;
+      var rows = new List<string[]>();
+      while(index < lines.Length && lines[index].Trim().Contains('|', StringComparison.Ordinal))
+      {
+         rows.Add(SplitPipeRow(lines[index].Trim()));
+         index++;
+      }
+
+      output.AppendLine(RenderTableHtml(headers, rows, inlineMarkdown: true));
+      return index;
+   }
+
+
+
+   /// <summary>Appends an ordered or unordered Markdown list and returns the next line index.</summary>
+   private static int AppendMarkdownList(StringBuilder output, string[] lines, int index, Regex markerRegex, string tag)
+   {
+      output.Append('<').Append(tag).AppendLine(">");
+      while(index < lines.Length && markerRegex.IsMatch(lines[index].Trim()))
+      {
+         string item = markerRegex.Replace(lines[index].Trim(), string.Empty);
+         output.Append("<li>").Append(RenderInlineMarkdown(item)).AppendLine("</li>");
+         index++;
+      }
+
+      output.Append("</").Append(tag).AppendLine(">");
+      return index;
+   }
+
+
+
    /// <summary>Applies inline bold, italic, inline code, and safe HTTP/HTTPS links to an escaped Markdown line.</summary>
    private static string RenderInlineMarkdown(string text)
    {
       string encoded = WebUtility.HtmlEncode(text);
-      encoded = InlineCodeSpanRegex().Replace(encoded, "<code class=\"inline\">$1</code>");
-      encoded = BoldSpanRegex().Replace(encoded, "<strong>$1</strong>");
-      encoded = ItalicSpanRegex().Replace(encoded, "<em>$1</em>");
-      encoded = SafeLinkRegex().Replace(encoded, "<a href=\"$2\">$1</a>");
+      encoded = InlineCodeSpanRegex().Replace(encoded, "<code class=\"inline\">${code}</code>");
+      encoded = BoldSpanRegex().Replace(encoded, "<strong>${bold}</strong>");
+      encoded = ItalicSpanRegex().Replace(encoded, "<em>${italic}</em>");
+      encoded = SafeLinkRegex().Replace(encoded, "<a href=\"${url}\">${label}</a>");
       return encoded;
    }
 
@@ -502,72 +542,72 @@ public static partial class PrintDocumentFormatter
 
 
    /// <summary>Matches script elements to strip from untrusted clipboard HTML.</summary>
-   [GeneratedRegex(@"<script\b[^>]*>[\s\S]*?</script>", RegexOptions.IgnoreCase, 500)]
+   [GeneratedRegex(@"<script\b[^>]*>[\s\S]*?</script>", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, 500)]
    private static partial Regex ScriptBlockRegex();
 
 
 
    /// <summary>Matches iframe elements to strip from untrusted clipboard HTML.</summary>
-   [GeneratedRegex(@"<iframe\b[^>]*>[\s\S]*?</iframe>", RegexOptions.IgnoreCase, 500)]
+   [GeneratedRegex(@"<iframe\b[^>]*>[\s\S]*?</iframe>", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, 500)]
    private static partial Regex IframeBlockRegex();
 
 
 
    /// <summary>Matches inline DOM event attributes such as onclick or onerror.</summary>
-   [GeneratedRegex(@"\s+on[a-z]+\s*=\s*(?:""[^""]*""|'[^']*'|[^\s>]+)", RegexOptions.IgnoreCase, 500)]
+   [GeneratedRegex(@"\s+on[a-z]+\s*=\s*(?:""[^""]*""|'[^']*'|[^\s>]+)", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, 500)]
    private static partial Regex EventHandlerAttrRegex();
 
 
 
    /// <summary>Matches javascript: href targets.</summary>
-   [GeneratedRegex(@"\s+href\s*=\s*(?:""\s*javascript:[^""]*""|'\s*javascript:[^']*')", RegexOptions.IgnoreCase, 500)]
+   [GeneratedRegex(@"\s+href\s*=\s*(?:""\s*javascript:[^""]*""|'\s*javascript:[^']*')", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, 500)]
    private static partial Regex JavascriptHrefRegex();
 
 
 
-   /// <summary>Matches ATX Markdown headings with capture groups for level and text.</summary>
-   [GeneratedRegex(@"^(#{1,6})\s+(.+)$", RegexOptions.None, 500)]
+   /// <summary>Matches ATX Markdown headings with named capture groups for level and text.</summary>
+   [GeneratedRegex(@"^(?<hashes>#{1,6})\s+(?<text>.+)$", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex MarkdownHeadingRegex();
 
 
 
    /// <summary>Matches Markdown pipe table delimiter rows.</summary>
-   [GeneratedRegex(@"^\|?[\s:-]+\|[\s|:-]+$", RegexOptions.None, 500)]
+   [GeneratedRegex(@"^\|?[\s:-]+\|[\s|:-]+$", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex MarkdownPipeSeparatorRegex();
 
 
 
    /// <summary>Matches unordered Markdown list markers.</summary>
-   [GeneratedRegex(@"^[-*+]\s+", RegexOptions.None, 500)]
+   [GeneratedRegex(@"^[-*+]\s+", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex BulletListRegex();
 
 
 
    /// <summary>Matches ordered Markdown list markers.</summary>
-   [GeneratedRegex(@"^\d+\.\s+", RegexOptions.None, 500)]
+   [GeneratedRegex(@"^\d+\.\s+", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex OrderedListRegex();
 
 
 
    /// <summary>Matches inline Markdown code spans.</summary>
-   [GeneratedRegex(@"`([^`\n]+)`", RegexOptions.None, 500)]
+   [GeneratedRegex(@"`(?<code>[^`\n]+)`", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex InlineCodeSpanRegex();
 
 
 
    /// <summary>Matches inline Markdown bold spans.</summary>
-   [GeneratedRegex(@"\*\*([^*\n]+)\*\*", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\*\*(?<bold>[^*\n]+)\*\*", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex BoldSpanRegex();
 
 
 
    /// <summary>Matches inline Markdown italic spans.</summary>
-   [GeneratedRegex(@"\*([^*\n]+)\*", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\*(?<italic>[^*\n]+)\*", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex ItalicSpanRegex();
 
 
 
    /// <summary>Matches inline Markdown HTTP/HTTPS links.</summary>
-   [GeneratedRegex(@"\[([^\]\n]+)\]\((https?://[^)\s]+)\)", RegexOptions.None, 500)]
+   [GeneratedRegex(@"\[(?<label>[^\]\n]+)\]\((?<url>https?://[^)\s]+)\)", RegexOptions.ExplicitCapture, 500)]
    private static partial Regex SafeLinkRegex();
 }

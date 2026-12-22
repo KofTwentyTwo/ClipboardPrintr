@@ -90,7 +90,44 @@ public sealed class CliRunnerTests
       Assert.Equal(0, CliRunner.Run(["parse-url", "clipboardprintr://print?direct=true&style=code"], TextReader.Null, stdout, stderr));
       Assert.Contains("action=PrintClipboard direct=True overrides=True", stdout.ToString(), StringComparison.Ordinal);
 
+      Assert.Equal(1, CliRunner.Run(["parse-url"], TextReader.Null, stdout, stderr));
       Assert.Equal(1, CliRunner.Run(["parse-url", "https://example.com"], TextReader.Null, stdout, stderr));
       Assert.Equal(1, CliRunner.Run(["unknown"], TextReader.Null, stdout, stderr));
+   }
+
+
+
+   /// <summary>Inspect and format cover stdout rendering, positional files, and every invalid option path.</summary>
+   [Fact]
+   public void InspectAndFormatCoverStdoutAndErrorPaths()
+   {
+      using var stdout = new StringWriter();
+      using var stderr = new StringWriter();
+      string missingFile = Path.Combine(Path.GetTempPath(), $"cp-missing-{Guid.NewGuid():N}.txt");
+
+      Assert.Equal(0, CliRunner.Run([], TextReader.Null, stdout, stderr));
+      Assert.Equal(1, CliRunner.Run(["inspect", "--bogus"], TextReader.Null, stdout, stderr));
+      Assert.Equal(1, CliRunner.Run(["inspect", missingFile], TextReader.Null, stdout, stderr));
+
+      Assert.Equal(1, CliRunner.Run(["format", "--style"], TextReader.Null, stdout, stderr));
+      Assert.Equal(1, CliRunner.Run(["format", "--style", "invalid"], TextReader.Null, stdout, stderr));
+      Assert.Equal(1, CliRunner.Run(["format", "--margins", "invalid"], TextReader.Null, stdout, stderr));
+      Assert.Equal(1, CliRunner.Run(["format", "--fontsize", "invalid"], TextReader.Null, stdout, stderr));
+      Assert.Equal(1, CliRunner.Run(["format", "--out"], TextReader.Null, stdout, stderr));
+      Assert.Equal(1, CliRunner.Run(["format", "--unknown"], TextReader.Null, stdout, stderr));
+      Assert.Equal(1, CliRunner.Run(["format", missingFile], TextReader.Null, stdout, stderr));
+
+      string temp = Path.GetTempFileName();
+      try
+      {
+         File.WriteAllText(temp, "Hello stdout");
+         using var htmlOut = new StringWriter();
+         Assert.Equal(0, CliRunner.Run(["format", temp], TextReader.Null, htmlOut, stderr));
+         Assert.Contains("<!DOCTYPE html>", htmlOut.ToString(), StringComparison.Ordinal);
+      }
+      finally
+      {
+         File.Delete(temp);
+      }
    }
 }

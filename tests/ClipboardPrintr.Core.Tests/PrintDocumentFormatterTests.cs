@@ -30,7 +30,7 @@ public sealed class PrintDocumentFormatterTests
    public void FormatHtmlIncludesLineNumbersWhenEnabled()
    {
       ClipboardSnapshot snapshot = ContentClassifier.CreateTextSnapshot("let x = 1\nlet y = 2", "sample.swift");
-      PrintFormattingOptions options = PrintFormattingOptions.CreateDefault();
+      var options = PrintFormattingOptions.CreateDefault();
       options.ShowCodeLineNumbers = true;
       string html = PrintDocumentFormatter.FormatHtmlDocument(snapshot, options);
       Assert.Contains("<span class=\"line-num\"> 1  </span>", html, StringComparison.Ordinal);
@@ -43,8 +43,8 @@ public sealed class PrintDocumentFormatterTests
    [Fact]
    public void FormatHtmlRendersMarkdownStructure()
    {
-      const string md = "# Title\n\n> Quoted\n\n- **Bold** and `code`\n- [Link](https://kof22.com)\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n```sql\nSELECT * FROM items -- comment\n```";
-      ClipboardSnapshot snapshot = ContentClassifier.CreateTextSnapshot(md);
+      const string Md = "# Title\n\n> Quoted\n\n- **Bold** and `code`\n- [Link](https://kof22.com)\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n```sql\nSELECT * FROM items -- comment\n```";
+      ClipboardSnapshot snapshot = ContentClassifier.CreateTextSnapshot(Md);
       string html = PrintDocumentFormatter.FormatHtmlDocument(snapshot, PrintFormattingOptions.CreateDefault());
       Assert.Contains("<h1>Title</h1>", html, StringComparison.Ordinal);
       Assert.Contains("<blockquote>Quoted</blockquote>", html, StringComparison.Ordinal);
@@ -88,5 +88,91 @@ public sealed class PrintDocumentFormatterTests
       string html = PrintDocumentFormatter.FormatHtmlDocument(snapshot, PrintFormattingOptions.CreateDefault());
       Assert.Contains("size: landscape;", html, StringComparison.Ordinal);
       Assert.Contains("class=\"image-fit\"", html, StringComparison.Ordinal);
+   }
+
+
+
+   /// <summary>Orientation, styles, empty, file-list, raw HTML, URL, and tabular formatting paths render cleanly.</summary>
+   [Fact]
+   public void FormatHtmlCoversAllContentKindsAndStyleModes()
+   {
+      var options = PrintFormattingOptions.CreateDefault();
+      options.Orientation = PageOrientationPreference.Landscape;
+      Assert.True(PrintDocumentFormatter.ShouldUseLandscape(ClipboardSnapshot.Empty, options));
+      options.Orientation = PageOrientationPreference.Portrait;
+      Assert.False(PrintDocumentFormatter.ShouldUseLandscape(ClipboardSnapshot.Empty, options));
+      Assert.Equal("{bad", PrintDocumentFormatter.PrettyPrintJsonIfPossible("{bad"));
+
+      options.TextStyle = TextFormattingStyle.Editorial;
+      options.ShowPageNumbers = false;
+      Assert.Contains("Clipboard is empty.", PrintDocumentFormatter.FormatHtmlDocument(ClipboardSnapshot.Empty, options), StringComparison.Ordinal);
+
+      options.TextStyle = TextFormattingStyle.Compact;
+      var files = new ClipboardSnapshot(ClipboardContentKind.FileList, "Files", "1 File", FilePaths: ["C:\\temp\\a.txt"]);
+      Assert.Contains("<li>C:\\temp\\a.txt</li>", PrintDocumentFormatter.FormatHtmlDocument(files, options), StringComparison.Ordinal);
+
+      var htmlSnap = new ClipboardSnapshot(ClipboardContentKind.Html, "Web", "HTML", Text: "<b>raw</b>", RawHtml: "<p>Hi</p>");
+      options.NormalizeDarkColors = false;
+      Assert.Contains("class=\"html-raw\"", PrintDocumentFormatter.FormatHtmlDocument(htmlSnap, options), StringComparison.Ordinal);
+      options.TextStyle = TextFormattingStyle.Code;
+      Assert.Contains("code-block", PrintDocumentFormatter.FormatHtmlDocument(htmlSnap, options), StringComparison.Ordinal);
+   }
+
+
+
+   /// <summary>Image scaling modes, URL cards, CSV/TSV tables, JSON options, and Markdown lists render accurately.</summary>
+   [Fact]
+   public void FormatHtmlCoversImagesTablesJsonAndMarkdownBranches()
+   {
+      var options = PrintFormattingOptions.CreateDefault();
+      options.ImageScaling = ImageScalingMode.Fill;
+      options.ImageBorder = true;
+      var images = new ClipboardSnapshot(ClipboardContentKind.Image, "Pic", "2", ImageDataUris: ["https://skip", "data:image/png;base64,AA"]);
+      Assert.Contains("image-fill image-border", PrintDocumentFormatter.FormatHtmlDocument(images, options), StringComparison.Ordinal);
+
+      options.ImageScaling = ImageScalingMode.ActualSize;
+      Assert.Contains("image-actual", PrintDocumentFormatter.FormatHtmlDocument(images, options), StringComparison.Ordinal);
+
+      options.TextStyle = TextFormattingStyle.Auto;
+      Assert.Contains("class=\"prose\"", PrintDocumentFormatter.FormatHtmlDocument(ContentClassifier.CreateTextSnapshot("Just plain prose"), options), StringComparison.Ordinal);
+      Assert.Contains("url-card", PrintDocumentFormatter.FormatHtmlDocument(ContentClassifier.CreateTextSnapshot("https://kof22.com"), options), StringComparison.Ordinal);
+      Assert.Contains("data-table", PrintDocumentFormatter.FormatHtmlDocument(new ClipboardSnapshot(ClipboardContentKind.Tabular, "T", "S", Text: "a,b\n1"), options), StringComparison.Ordinal);
+      Assert.DoesNotContain("<table class=\"data-table\">", PrintDocumentFormatter.FormatHtmlDocument(new ClipboardSnapshot(ClipboardContentKind.Tabular, "T", "S", Text: "   "), options), StringComparison.Ordinal);
+
+      options.PrettyPrintJson = false;
+      ClipboardSnapshot jsonSnap = ContentClassifier.CreateTextSnapshot("{\"k\":1}");
+      Assert.Contains("tok-key", PrintDocumentFormatter.FormatHtmlDocument(jsonSnap, options), StringComparison.Ordinal);
+      options.TextStyle = TextFormattingStyle.Code;
+      Assert.Contains("tok-key", PrintDocumentFormatter.FormatHtmlDocument(jsonSnap, options), StringComparison.Ordinal);
+      options.PrettyPrintJson = true;
+      Assert.Contains("tok-key", PrintDocumentFormatter.FormatHtmlDocument(jsonSnap, options), StringComparison.Ordinal);
+   }
+
+
+
+   /// <summary>Markdown lists, unclosed fences, italic text, and syntax highlighter edge cases are covered.</summary>
+   [Fact]
+   public void FormatHtmlAndSyntaxHighlighterCoverRemainingBranches()
+   {
+      var options = PrintFormattingOptions.CreateDefault();
+      options.TextStyle = TextFormattingStyle.Document;
+      ClipboardSnapshot mdSnap = ContentClassifier.CreateTextSnapshot("Paragraph with *italic* text\n\n1. First\n2. Second\n\n```\nunclosed fence", "doc.md");
+      string rendered = PrintDocumentFormatter.FormatHtmlDocument(mdSnap, options);
+      Assert.Contains("<em>italic</em>", rendered, StringComparison.Ordinal);
+      Assert.Contains("<ol>", rendered, StringComparison.Ordinal);
+      Assert.Contains("unclosed fence", rendered, StringComparison.Ordinal);
+
+      options.RenderMarkdown = false;
+      Assert.Contains("class=\"prose\"", PrintDocumentFormatter.FormatHtmlDocument(mdSnap, options), StringComparison.Ordinal);
+
+      Assert.Equal(string.Empty, SyntaxHighlighter.HighlightToHtml(string.Empty, "C#"));
+      string code = "// tail\n/* block */\n/* open\n";
+      Assert.Contains("tok-comment", SyntaxHighlighter.HighlightToHtml(code, "C#"), StringComparison.Ordinal);
+      Assert.Contains("tok-comment", SyntaxHighlighter.HighlightToHtml("# py comment", "Python"), StringComparison.Ordinal);
+      string literals = "MyType x = 'a\\'b';\n'unterminated\n\"eof";
+      string highlighted = SyntaxHighlighter.HighlightToHtml(literals, "C#");
+      Assert.Contains("tok-type", highlighted, StringComparison.Ordinal);
+      Assert.Contains("tok-string", highlighted, StringComparison.Ordinal);
+      Assert.Contains("tok-key", SyntaxHighlighter.HighlightToHtml("{ \"k\" \t: 12.5 }", "JSON"), StringComparison.Ordinal);
    }
 }
