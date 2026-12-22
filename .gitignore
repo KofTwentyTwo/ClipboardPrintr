@@ -1,4 +1,4 @@
-# Xcode / macOS
+# macOS / Xcode
 .DS_Store
 build/
 dist/
@@ -13,3 +13,23 @@ xcuserdata/
 *.xcodeproj/xcuserdata/
 .swiftpm/
 .build/
+
+# .NET / Windows
+bin/
+obj/
+out/
+publish/
+release/
+Releases/
+artifacts/
+TestResults/
+*.user
+*.suo
+*.vs/
+.vs/
+*.nupkg
+*.snupkg
+*.trx
+*.coverage
+*.coveragexml
+*.log

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <!-- Scriptable CLI head over ClipboardPrintr.Core. Ships as a self-contained
+        single-file exe named after the app id (clipboardprintr.exe). -->
+   <PropertyGroup>
+      <OutputType>Exe</OutputType>
+      <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+      <PublishSingleFile>true</PublishSingleFile>
+      <TargetFramework>net10.0</TargetFramework>
+      <AssemblyName>clipboardprintr</AssemblyName>
+      <RootNamespace>ClipboardPrintr.Cli</RootNamespace>
+      <ApplicationIcon>..\ClipboardPrintr\Assets\Brand\app.ico</ApplicationIcon>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\ClipboardPrintr.Core\ClipboardPrintr.Core.csproj" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <InternalsVisibleTo Include="ClipboardPrintr.Cli.Tests" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <Using Include="ClipboardPrintr.Core" />
+   </ItemGroup>
+
+</Project>

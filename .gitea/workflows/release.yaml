@@ -1,0 +1,158 @@
+---
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+# Protected v* tag release pipeline for both Windows 11 x64 and macOS Universal.
+# Strictly two channels:
+#   - vX.Y.Z-<pre> -> dev (prerelease, clipboardprintr-dev, releases.dev.json)
+#   - vX.Y.Z       -> stable (production, clipboardprintr, releases.stable.json + Scoop PR)
+#
+# Once the generalized KofTwentyTwo/ci-workflows release-windows.yaml PR merges,
+# windows-build/verify/sign/publish can optionally be replaced with:
+#   uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/release-windows.yaml@<MERGED_SHA>
+name: release
+
+'on':
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/lint.yaml@da5193706d6cf5cf0fd4a5be21ab140ab402e144
+    with:
+      yamllint: |
+        **/*.yaml
+        **/*.yml
+      json: |
+        global.json
+        tools/ReleaseChannels.json
+        bucket/clipboardprintr.json
+        bucket/clipboardprintr-cli.json
+        docs/security/assurance.json
+
+  security:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/security.yaml@da5193706d6cf5cf0fd4a5be21ab140ab402e144
+    with:
+      runner-labels: kof-windows-amd64,kof-macos-arm64
+      sbom: true
+
+  windows-build:
+    needs: [lint, security]
+    runs-on: kof-windows-amd64
+    timeout-minutes: 45
+    outputs:
+      application: ${{ steps.package.outputs.application }}
+    steps:
+      - uses: builtin:checkout
+        with:
+          persist-credentials: false
+      - name: Build, test, check 100% coverage and fuzz gates, and stage application
+        id: package
+        shell: pwsh
+        env:
+          CI: 'true'
+          DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+          DOTNET_NOLOGO: '1'
+          RELEASE_TOKEN: ${{ github.token }}
+          RELEASE_WORKFLOW_ATTEMPT: ${{ github.run_attempt }}
+          RELEASE_BUILDER_ID: https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/da5193706d6cf5cf0fd4a5be21ab140ab402e144/.gitea/workflows/release-windows.yaml
+        run: pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Release.ps1 -Phase Build
+
+  windows-verify:
+    needs: windows-build
+    runs-on: kof-windows-amd64
+    timeout-minutes: 30
+    outputs:
+      verified: ${{ steps.check.outputs.verified }}
+    steps:
+      - uses: builtin:checkout
+        with:
+          persist-credentials: false
+      - name: Verify staged archive digest, XAML resources, and CLI smoke test
+        id: check
+        shell: pwsh
+        env:
+          CI: 'true'
+          RELEASE_TOKEN: ${{ github.token }}
+          RELEASE_WORKFLOW_ATTEMPT: ${{ github.run_attempt }}
+          RELEASE_APPLICATION: ${{ needs.windows-build.outputs.application }}
+          RELEASE_BUILDER_ID: https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/da5193706d6cf5cf0fd4a5be21ab140ab402e144/.gitea/workflows/release-windows.yaml
+        run: pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Release.ps1 -Phase Verify
+
+  windows-sign:
+    needs: windows-verify
+    runs-on: kof-windows-amd64
+    timeout-minutes: 45
+    outputs:
+      distribution: ${{ steps.seal.outputs.distribution }}
+      fingerprint: ${{ steps.seal.outputs.fingerprint }}
+    steps:
+      - uses: builtin:checkout
+        with:
+          persist-credentials: false
+      - name: Prepare checksum-verified Cosign, Artifact Signing client, and Velopack without secrets
+        shell: pwsh
+        env:
+          CI: 'true'
+          RELEASE_TOKEN: ${{ github.token }}
+          RELEASE_WORKFLOW_ATTEMPT: ${{ github.run_attempt }}
+          RELEASE_VERIFIED: ${{ needs.windows-verify.outputs.verified }}
+          RELEASE_BUILDER_ID: https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/da5193706d6cf5cf0fd4a5be21ab140ab402e144/.gitea/workflows/release-windows.yaml
+        run: pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Release.ps1 -Phase Prepare
+      - name: Sign owned binaries, pack installers, emit CycloneDX SBOMs, and seal Cosign attestations
+        id: seal
+        shell: pwsh
+        env:
+          CI: 'true'
+          RELEASE_TOKEN: ${{ github.token }}
+          RELEASE_WORKFLOW_ATTEMPT: ${{ github.run_attempt }}
+          RELEASE_VERIFIED: ${{ needs.windows-verify.outputs.verified }}
+          RELEASE_BUILDER_ID: https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/da5193706d6cf5cf0fd4a5be21ab140ab402e144/.gitea/workflows/release-windows.yaml
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          ARTIFACT_SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          ARTIFACT_SIGNING_SUBJECT: ${{ vars.ARTIFACT_SIGNING_SUBJECT }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Release.ps1 -Phase Sign
+
+  windows-publish:
+    needs: windows-sign
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: kof-windows-amd64
+    timeout-minutes: 45
+    steps:
+      - uses: builtin:checkout
+        with:
+          persist-credentials: false
+      - name: Verify signatures and attestations, publish Gitea release, and open Scoop PR on stable
+        shell: pwsh
+        env:
+          CI: 'true'
+          RELEASE_TOKEN: ${{ github.token }}
+          RELEASE_WORKFLOW_ATTEMPT: ${{ github.run_attempt }}
+          RELEASE_DISTRIBUTION: ${{ needs.windows-sign.outputs.distribution }}
+          RELEASE_FINGERPRINT: ${{ needs.windows-sign.outputs.fingerprint }}
+          RELEASE_BUILDER_ID: https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/da5193706d6cf5cf0fd4a5be21ab140ab402e144/.gitea/workflows/release-windows.yaml
+          ARTIFACT_SIGNING_SUBJECT: ${{ vars.ARTIFACT_SIGNING_SUBJECT }}
+        run: pwsh -NoProfile -NonInteractive -File ./tools/Invoke-Release.ps1 -Phase Publish
+
+  macos-release:
+    needs: [windows-publish]
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/macos.yaml@da5193706d6cf5cf0fd4a5be21ab140ab402e144
+    with:
+      commands: |
+        bash -n tools/mac-package.sh
+        bash tools/mac-package.sh test
+        bash tools/mac-package.sh build "${GITHUB_REF_NAME#v}"
+      artifacts: |
+        out/macos/ClipboardPrintr-*-macos-universal.dmg
+        out/macos/ClipboardPrintr-*-macos-universal.dmg.cdx.json
+        out/macos/ClipboardPrintr-*-macos-universal.zip
+        out/macos/ClipboardPrintr-*-macos-universal.zip.cdx.json
+      checksums: SHA256SUMS-macos

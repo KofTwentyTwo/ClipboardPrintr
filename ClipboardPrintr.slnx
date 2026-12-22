@@ -1,0 +1,16 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/ClipboardPrintr/ClipboardPrintr.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="src/ClipboardPrintr.Core/ClipboardPrintr.Core.csproj" />
+    <Project Path="src/ClipboardPrintr.Cli/ClipboardPrintr.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ClipboardPrintr.Core.Tests/ClipboardPrintr.Core.Tests.csproj" />
+    <Project Path="tests/ClipboardPrintr.Cli.Tests/ClipboardPrintr.Cli.Tests.csproj" />
+  </Folder>
+</Solution>

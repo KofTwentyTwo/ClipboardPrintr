@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <!-- Everything testable without a WinUI window lives here (architecture: the UI project
+        contains views and OS adapters only). Held to 100% line coverage by the CI gate. -->
+   <PropertyGroup>
+      <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+      <TargetFramework>net10.0</TargetFramework>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <PackageReference Include="CommunityToolkit.Mvvm" />
+      <PackageReference Include="KofTwentyTwo.AppKit" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <InternalsVisibleTo Include="ClipboardPrintr.Core.Tests" />
+   </ItemGroup>
+
+</Project>

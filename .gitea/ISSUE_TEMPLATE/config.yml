@@ -1,0 +1,6 @@
+---
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/src/branch/main/SECURITY.md
+    about: Please report security issues privately, never as a public issue.
