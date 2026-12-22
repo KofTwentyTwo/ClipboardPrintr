@@ -51,7 +51,7 @@ internal static class WindowsClipboardReader
                ClipboardContentKind.Image,
                "Clipboard Image",
                subtitle,
-               ImageDataUris: [dataUri],
+               ImageDataUris: (string[])[dataUri],
                HasLandscapeImage: isLandscape);
          }
 
@@ -91,7 +91,7 @@ internal static class WindowsClipboardReader
    /// <summary>Builds a snapshot from one or more dropped or selected Windows files.</summary>
    internal static async Task<ClipboardSnapshot> SnapshotFromStorageItemsAsync(IReadOnlyList<IStorageItem> items)
    {
-      List<StorageFile> files = items.OfType<StorageFile>().ToList();
+      var files = items.OfType<StorageFile>().ToList();
       if(files.Count == 0)
       {
          return ClipboardSnapshot.Empty;
@@ -111,7 +111,7 @@ internal static class WindowsClipboardReader
                ClipboardContentKind.Pdf,
                files[0].Name,
                files[0].Path,
-               FilePaths: [files[0].Path],
+               FilePaths: (string[])[files[0].Path],
                SourceFileName: files[0].Name);
          }
 
@@ -126,7 +126,7 @@ internal static class WindowsClipboardReader
          }
       }
 
-      List<string> paths = files.Select(file => file.Path).ToList();
+      var paths = files.Select(file => file.Path).ToList();
       return new ClipboardSnapshot(
          ClipboardContentKind.FileList,
          paths.Count == 1 ? files[0].Name : string.Create(CultureInfo.InvariantCulture, $"{paths.Count} Files"),

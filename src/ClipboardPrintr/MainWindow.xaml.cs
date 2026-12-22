@@ -391,7 +391,7 @@ public sealed partial class MainWindow : Window, IDisposable
          return;
       }
 
-      ClipboardSnapshot snapshot = await WindowsClipboardReader.SnapshotFromStorageItemsAsync([file]);
+      ClipboardSnapshot snapshot = await WindowsClipboardReader.SnapshotFromStorageItemsAsync((IStorageItem[])[file]);
       ApplySnapshot(snapshot);
    }
 

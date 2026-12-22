@@ -58,7 +58,7 @@ public static class Program
       try
       {
          string key = BuildInstanceKey();
-         AppInstance instance = AppInstance.FindOrRegisterForKey(key);
+         var instance = AppInstance.FindOrRegisterForKey(key);
          if(!instance.IsCurrent)
          {
             AppActivationArguments args = AppInstance.GetCurrent().GetActivatedEventArgs();
