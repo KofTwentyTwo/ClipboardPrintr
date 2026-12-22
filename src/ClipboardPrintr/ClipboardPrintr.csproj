@@ -15,6 +15,7 @@
       <RuntimeIdentifier>win-x64</RuntimeIdentifier>
       <SelfContained>true</SelfContained>
       <UseWinUI>true</UseWinUI>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
       <WindowsPackageType>None</WindowsPackageType>
       <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
       <!-- Velopack runs before XAML starts, so Program.cs supplies Main. -->
