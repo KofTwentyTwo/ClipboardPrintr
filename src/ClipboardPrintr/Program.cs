@@ -42,8 +42,9 @@ public static class Program
          return;
       }
 
-      Microsoft.UI.Xaml.Application.Start(_ =>
+      Microsoft.UI.Xaml.Application.Start(callbackParams =>
       {
+         _ = callbackParams;
          SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
          _ = new App();
       });

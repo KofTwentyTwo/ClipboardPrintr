@@ -233,9 +233,9 @@ public sealed partial class MainWindow
          return;
       }
 
-      AppTheme theme = ThemeBox.SelectedItem == ThemeLight
+      AppTheme theme = ReferenceEquals(ThemeBox.SelectedItem, ThemeLight)
          ? AppTheme.Light
-         : ThemeBox.SelectedItem == ThemeDark
+         : ReferenceEquals(ThemeBox.SelectedItem, ThemeDark)
             ? AppTheme.Dark
             : AppTheme.System;
 

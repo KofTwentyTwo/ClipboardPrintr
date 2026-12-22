@@ -19,6 +19,27 @@ internal static class StartupRegistration
 
 
 
+   /// <summary>Returns whether the per-user Windows startup registry entry is currently configured.</summary>
+   internal static bool IsEnabled()
+   {
+      try
+      {
+         using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false);
+         return key?.GetValue(AppIdentity.Info.DisplayName) is string value && !string.IsNullOrWhiteSpace(value);
+      }
+      catch(Exception ex) when(ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+      {
+         return false;
+      }
+   }
+
+
+
+   /// <summary>Enables or removes the per-user Windows startup registry entry for the active channel.</summary>
+   internal static bool SetEnabled(bool enabled) => Apply(enabled);
+
+
+
    /// <summary>Enables or removes the per-user Windows startup registry entry for the active channel.</summary>
    internal static bool Apply(bool enabled)
    {

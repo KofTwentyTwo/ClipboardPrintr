@@ -298,7 +298,7 @@ public sealed partial class MainWindow : Window, IDisposable
    /// <summary>Executes a parsed <c>clipboardprintr://</c> automation command.</summary>
    private async Task ExecuteUrlCommandAsync(UrlCommand command)
    {
-      if(command.Action == UrlCommandAction.Settings)
+      if(command.Action == UrlCommandAction.OpenSettings)
       {
          ShowPage(NavSettingsItem);
          return;
@@ -326,10 +326,6 @@ public sealed partial class MainWindow : Window, IDisposable
       {
          ShowAndFocusMainWindow();
          MainNavView.SelectedItem = NavPreviewItem;
-         if(command.Action != UrlCommandAction.Preview && _webViewReady && !_currentSnapshot.IsEmpty)
-         {
-            PreviewWebView.CoreWebView2.ShowPrintUI(CoreWebView2PrintDialogKind.System);
-         }
       }
    }
 
