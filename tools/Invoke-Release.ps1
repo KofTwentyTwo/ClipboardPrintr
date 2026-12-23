@@ -66,8 +66,8 @@ function Get-ReleaseIdentity
       Version    = $version
       Prerelease = $prerelease
       Channel    = $channel
-      Id         = $entry.id
-      Title      = $entry.title
+      Id         = $entry.appId
+      Title      = $entry.displayName
    }
 }
 
@@ -338,13 +338,14 @@ $product  = Get-ReleaseIdentity -Tag $tag
 $runId    = [long]$env:GITHUB_RUN_ID
 $attempt  = if($env:RELEASE_WORKFLOW_ATTEMPT) { $env:RELEASE_WORKFLOW_ATTEMPT } elseif($env:UNDA22_WORKFLOW_ATTEMPT) { $env:UNDA22_WORKFLOW_ATTEMPT } else { '1' }
 $revision = $env:GITHUB_SHA
+$pin      = 'fc13d4396fc2205e93321f568c53a81ba375cca1'
 $builder  = if($env:RELEASE_BUILDER_ID)
 {
    $env:RELEASE_BUILDER_ID
 }
 else
 {
-   'https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/0000000000000000000000000000000000000000/.gitea/workflows/release-windows.yaml'
+   "https://git.kof22.com/KofTwentyTwo/ci-workflows/src/commit/$pin/.gitea/workflows/release-windows.yaml"
 }
 
 Import-Module (Join-Path $PSScriptRoot 'ReleaseAttestation.psm1')
@@ -383,7 +384,7 @@ switch($Phase)
       # Full CI gates in Release configuration before packaging (K22-CI-31).
       dotnet restore ClipboardPrintr.slnx -p:Platform=x64 --locked-mode
       dotnet build ClipboardPrintr.slnx -c Release -p:Platform=x64 "-p:Version=$($product.Version)" -warnaserror --no-restore
-      dotnet build src/ClipboardPrintr/ClipboardPrintr.csproj -c Debug -p:Platform=x64 -warnaserror --no-restore
+      dotnet build ClipboardPrintr.slnx -c Debug -p:Platform=x64 -warnaserror --no-restore
       $env:Platform = 'x64'
       dotnet format ClipboardPrintr.slnx --verify-no-changes --severity warn --no-restore
       Remove-Item Env:Platform
@@ -582,10 +583,14 @@ if($LASTEXITCODE -ne 0) { throw "Signing failed on $File." }
          $signTemplate.Replace('@@TOOL@@', $signtool).Replace('@@DLIB@@', $dlib.FullName).Replace('@@META@@', $metadata) |
             Set-Content -LiteralPath $signOne -Encoding utf8NoBOM
 
-         $vpkExe             = Join-Path $PSScriptRoot '../out/tools/vpk/vpk.exe'
-         $exclude            = '(?i)[\\/](?!(?:Squirrel\.exe|.*_ExecutionStub\.exe)$)[^\\/]+$'
-         $env:VELOPACK_TEMP  = Join-Path $work 'vpk-temp'
-         $env:VPK_MSI        = 'true'
+         $vpkExe            = Join-Path $PSScriptRoot '../out/tools/vpk/vpk.exe'
+         $exclude           = '(?i)[\\/](?!(?:Squirrel\.exe|.*_ExecutionStub\.exe)$)[^\\/]+$'
+         $msiVersion        = ($product.Version -split '-')[0]
+         $licenseCopy       = Join-Path $work 'License.md'
+         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../LICENSE') -Destination $licenseCopy -Force
+         # Velopack 1.2.161 quotes {{file}} itself; adding quotes splits titles containing spaces.
+         $vpkSignTemplate   = 'pwsh -NoProfile -NonInteractive -File "' + $signOne + '" {{file}}'
+         $env:VELOPACK_TEMP = Join-Path $work 'vpk-temp'
          & $vpkExe pack `
             --runtime win-x64 `
             --packId $product.Id `
@@ -597,8 +602,12 @@ if($LASTEXITCODE -ne 0) { throw "Signing failed on $File." }
             --channel $product.Channel `
             --icon src/ClipboardPrintr/Assets/Brand/app.ico `
             --outputDir $vpkOut `
+            --delta None `
+            --msi `
+            --msiVersion $msiVersion `
             --instLocation PerUser `
-            --signTemplate "pwsh -NoProfile -NonInteractive -File `"$signOne`" `"{{file}}`"" `
+            --instLicense $licenseCopy `
+            --signTemplate $vpkSignTemplate `
             --signExclude $exclude
       }
       finally
@@ -607,21 +616,20 @@ if($LASTEXITCODE -ne 0) { throw "Signing failed on $File." }
          $signingSecret = $null
       }
 
-      $assets = @(Get-Content -LiteralPath (Join-Path $vpkOut "assets.$($product.Channel).json") -Raw | ConvertFrom-Json)
-      if($assets.Count -eq 0)
+      $prefix    = "$($product.Id)-$($product.Channel)"
+      $fullNupkg = "$($product.Id)-$($product.Version)-$($product.Channel)-full.nupkg"
+      $feedName  = "releases.$($product.Channel).json"
+      $vpkFiles  = @("$prefix-Setup.exe", "$prefix-Portable.zip", $fullNupkg, $feedName, "$prefix.msi")
+      foreach($vpkFile in $vpkFiles)
       {
-         throw "Velopack produced no assets for channel $($product.Channel)."
-      }
+         $src = Join-Path $vpkOut $vpkFile
+         if(-not (Test-Path -LiteralPath $src -PathType Leaf))
+         {
+            throw "Expected Velopack output missing for channel $($product.Channel): $vpkFile"
+         }
 
-      $names = foreach($asset in $assets)
-      {
-         Copy-Item -LiteralPath (Join-Path $vpkOut $asset.RelativeFileName) -Destination $distDir
-         [IO.Path]::GetFileName($asset.RelativeFileName)
+         Copy-Item -LiteralPath $src -Destination $distDir -Force
       }
-
-      $feed        = Get-Content -LiteralPath (Join-Path $vpkOut "releases.$($product.Channel).json") -Raw | ConvertFrom-Json
-      $feed.Assets = @($feed.Assets | Where-Object { $_.FileName -in $names })
-      $feed | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $distDir "releases.$($product.Channel).json") -Encoding utf8NoBOM
 
       $cliZipName = "$($product.Id)-cli-win-x64-$($product.Version).zip"
       Compress-Archive -LiteralPath (Join-Path $signStage 'cli/clipboardprintr.exe') -DestinationPath (Join-Path $distDir $cliZipName) -Force
@@ -657,41 +665,68 @@ if($LASTEXITCODE -ne 0) { throw "Signing failed on $File." }
       [IO.File]::WriteAllText((Join-Path $distDir "$($product.Id)-$($product.Version).build.json"), ($buildMeta -replace "`r`n", "`n") + "`n", [Text.UTF8Encoding]::new($false))
 
       # Seal Cosign SLSA provenance + CycloneDX SBOM attestations with an ephemeral keypair.
-      $cosign         = Get-ReleaseCosign
-      $attestDir      = Join-Path $distDir 'attestations'
-      $keyDir         = Join-Path $work 'cosign-key'
-      $null           = New-Item -ItemType Directory -Force -Path $attestDir, $keyDir
-      $env:COSIGN_PASSWORD = ''
+      $cosign    = Get-ReleaseCosign
+      $attestDir = Join-Path $distDir 'attestations'
+      $null      = New-Item -ItemType Directory -Force -Path $attestDir
+      $tempSeal  = [IO.Directory]::CreateTempSubdirectory('cp-seal-').FullName
       try
       {
-         Push-Location $keyDir
-         try
+         $env:COSIGN_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+         $config    = Join-Path $tempSeal 'private.json'
+         $trust     = Join-Path $tempSeal 'trust.json'
+         $statement = Join-Path $tempSeal 'statement.json'
+         $keyPrefix = Join-Path $tempSeal 'release'
+
+         $PSNativeCommandUseErrorActionPreference = $false
+         $null = & $cosign signing-config create --out $config 2>&1
+         if($LASTEXITCODE -ne 0)
          {
-            & $cosign generate-key-pair | Out-Null
+            throw 'Cosign signing-config create failed.'
          }
-         finally
+
+         $null = & $cosign trusted-root create --out $trust 2>&1
+         if($LASTEXITCODE -ne 0)
          {
-            Pop-Location
+            throw 'Cosign trusted-root create failed.'
+         }
+
+         $null = & $cosign generate-key-pair --output-key-prefix $keyPrefix 2>&1
+         if($LASTEXITCODE -ne 0)
+         {
+            throw 'Cosign generate-key-pair failed.'
          }
 
          $primaryAssets = @(Get-ChildItem -LiteralPath $distDir -File | Sort-Object Name)
-         $plan          = @(Get-ReleaseAttestationPlan -Assets $primaryAssets -Release $product -Revision $revision -WorkflowRun $runId -Builder $builder)
+         $attestInputs  = @{
+            Assets      = $primaryAssets
+            Release     = $product
+            Revision    = $revision
+            WorkflowRun = $runId
+            Builder     = $builder
+         }
+         $plan = @(Get-ReleaseAttestationPlan @attestInputs)
          foreach($item in $plan)
          {
-            $predPath = Join-Path $work 'predicate.json'
-            $parsed   = $item.Content | ConvertFrom-Json -AsHashtable
-            $parsed.predicate | ConvertTo-Json -Depth 15 -Compress | Set-Content -LiteralPath $predPath -Encoding utf8NoBOM
+            $item.Content | Set-Content -LiteralPath $statement -NoNewline -Encoding utf8NoBOM
             $bundlePath = Join-Path $attestDir $item.Name
-            & $cosign attest-blob --key (Join-Path $keyDir 'cosign.key') --type $item.Type --predicate $predPath --bundle $bundlePath --tlog-upload=false $item.Subject.FullName | Out-Null
+            $null       = & $cosign attest-blob --key "$keyPrefix.key" --signing-config $config --trusted-root $trust --statement $statement --bundle $bundlePath 2>&1
+            if($LASTEXITCODE -ne 0)
+            {
+               throw "Cosign attest-blob failed for $($item.Name)."
+            }
          }
 
-         Copy-Item -LiteralPath (Join-Path $keyDir 'cosign.pub') -Destination (Join-Path $distDir 'cosign.pub') -Force
+         $PSNativeCommandUseErrorActionPreference = $true
+         Remove-Item Env:COSIGN_PASSWORD -ErrorAction SilentlyContinue
+         Copy-Item -LiteralPath "$keyPrefix.pub" -Destination (Join-Path $distDir 'cosign.pub') -Force
          $keyHash = (Get-FileHash -LiteralPath (Join-Path $distDir 'cosign.pub') -Algorithm SHA256).Hash.ToLowerInvariant()
+         $null    = Get-ReleaseVerifiedAttestation -Inputs $attestInputs -Directory $attestDir -PublicKey (Join-Path $distDir 'cosign.pub') -KeyHash $keyHash
       }
       finally
       {
+         $PSNativeCommandUseErrorActionPreference = $true
          Remove-Item Env:COSIGN_PASSWORD -ErrorAction SilentlyContinue
-         Remove-Item -LiteralPath (Join-Path $keyDir 'cosign.key') -Force -ErrorAction SilentlyContinue
+         Remove-Item -LiteralPath $tempSeal -Force -Recurse -ErrorAction SilentlyContinue
       }
 
       if(Test-Path $sharedDistribution)
@@ -739,6 +774,14 @@ if($LASTEXITCODE -ne 0) { throw "Signing failed on $File." }
 
       $portableExtract = Join-Path $work 'verify-portable'
       $cliExtract      = Join-Path $work 'verify-cli'
+      foreach($dir in @($portableExtract, $cliExtract))
+      {
+         if(Test-Path -LiteralPath $dir)
+         {
+            Remove-Item -LiteralPath $dir -Recurse -Force
+         }
+      }
+
       [IO.Compression.ZipFile]::ExtractToDirectory($portableZip.FullName, $portableExtract)
       [IO.Compression.ZipFile]::ExtractToDirectory($cliZip.FullName, $cliExtract)
 

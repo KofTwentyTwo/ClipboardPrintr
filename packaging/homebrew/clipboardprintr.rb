@@ -1,5 +1,5 @@
 cask "clipboardprintr" do
-  version "1.1.0"
+  version "2.0.0"
   sha256 :no_check
 
   url "https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases/download/v#{version}/ClipboardPrintr-#{version}-macos-universal.dmg"

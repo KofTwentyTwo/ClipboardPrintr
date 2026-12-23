@@ -1,15 +1,15 @@
 {
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Smart-format and print whatever is on your clipboard. (command-line edition)",
   "homepage": "https://git.kof22.com/KofTwentyTwo/ClipboardPrintr",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases/download/v1.1.0/clipboardprintr-cli-win-x64-1.1.0.zip",
+      "url": "https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases/download/v2.0.0/clipboardprintr-cli-win-x64-2.0.0.zip",
       "hash": "0000000000000000000000000000000000000000000000000000000000000000"
     }
   },
-  "notes": "Populated automatically on the first signed stable v1.1.0 release. Issues, comments, and support: https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/issues",
+  "notes": "Populated automatically on the first signed stable v2.0.0 release. Issues, comments, and support: https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/issues",
   "bin": "clipboardprintr.exe",
   "checkver": {
     "url": "https://git.kof22.com/api/v1/repos/KofTwentyTwo/ClipboardPrintr/releases/latest",

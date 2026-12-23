@@ -19,8 +19,8 @@ bin/
 obj/
 out/
 publish/
-release/
-Releases/
+/release/
+/Releases/
 artifacts/
 TestResults/
 *.user
