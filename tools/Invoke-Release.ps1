@@ -87,8 +87,9 @@ function Get-ExchangeDirectory
       [switch]$Create
    )
 
-   $root = if($env:RUNNER_TEMP) { Split-Path -Parent $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-   $path = Join-Path $root "k22-exchange/ClipboardPrintr/$RunId-$Attempt"
+   $localData = [Environment]::GetFolderPath('LocalApplicationData')
+   $base      = if([string]::IsNullOrWhiteSpace($localData)) { [IO.Path]::GetTempPath() } else { $localData }
+   $path      = [IO.Path]::Combine($base, 'KofTwentyTwo', 'ClipboardPrintr-transfers', "$RunId-$Attempt")
    if($Create)
    {
       $null = New-Item -ItemType Directory -Force -Path $path
