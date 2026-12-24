@@ -6,10 +6,10 @@
   "architecture": {
     "64bit": {
       "url": "https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases/download/v2.0.0/clipboardprintr-cli-win-x64-2.0.0.zip",
-      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      "hash": "ad771eab532c13df82d2bb73e4b20fa171ea97184cae8db1d1faea344632c116"
     }
   },
-  "notes": "Populated automatically on the first signed stable v2.0.0 release. Issues, comments, and support: https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/issues",
+  "notes": "Issues, comments, and support: https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/issues",
   "bin": "clipboardprintr.exe",
   "checkver": {
     "url": "https://git.kof22.com/api/v1/repos/KofTwentyTwo/ClipboardPrintr/releases/latest",

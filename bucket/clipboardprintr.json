@@ -6,12 +6,11 @@
   "architecture": {
     "64bit": {
       "url": "https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases/download/v2.0.0/clipboardprintr-stable-Portable.zip",
-      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      "hash": "0fc6a29062ab63bf7d9de5ee7d7d3d4c0484273ac545fbff4ca371258c17586a"
     }
   },
   "notes": [
     "Use Scoop to update this installation (avoid mixing Scoop updates with in-app self-updates).",
-    "Populated automatically on the first signed stable v2.0.0 release.",
     "Issues, comments, and support: https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/issues"
   ],
   "shortcuts": [
