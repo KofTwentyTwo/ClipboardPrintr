@@ -381,10 +381,12 @@ switch($Phase)
       git merge-base --is-ancestor $revision origin/main
       Write-Output "OK: $tag is contained in main."
 
-      # Full CI gates in Release configuration before packaging (K22-CI-31).
+      # Full CI gates in Release and Debug configurations before packaging (K22-CI-31).
       dotnet restore ClipboardPrintr.slnx -p:Platform=x64 --locked-mode
       dotnet build ClipboardPrintr.slnx -c Release -p:Platform=x64 "-p:Version=$($product.Version)" -warnaserror --no-restore
       dotnet build ClipboardPrintr.slnx -c Debug -p:Platform=x64 -warnaserror --no-restore
+      # Build the WinUI project directly so dotnet format loads generated XAML code.
+      dotnet build src/ClipboardPrintr/ClipboardPrintr.csproj -c Debug -p:Platform=x64 -warnaserror --no-restore
       $env:Platform = 'x64'
       dotnet format ClipboardPrintr.slnx --verify-no-changes --severity warn --no-restore
       Remove-Item Env:Platform
@@ -394,9 +396,11 @@ switch($Phase)
          Remove-Item TestResults -Recurse -Force
       }
 
-      dotnet test tests/ClipboardPrintr.Core.Tests -c Release --no-build --settings coverage.runsettings --collect:'XPlat Code Coverage' --results-directory TestResults
-      dotnet test tests/ClipboardPrintr.Cli.Tests -c Release --no-build --settings coverage.runsettings --collect:'XPlat Code Coverage' --results-directory TestResults
+      dotnet test tests/ClipboardPrintr.Core.Tests -c Debug --no-build --settings coverage.runsettings --collect:'XPlat Code Coverage' --results-directory TestResults
+      dotnet test tests/ClipboardPrintr.Cli.Tests -c Debug --no-build --settings coverage.runsettings --collect:'XPlat Code Coverage' --results-directory TestResults
       & (Join-Path $PSScriptRoot 'Assert-Coverage.ps1') -ResultsDirectory TestResults -Packages 'ClipboardPrintr.Core,clipboardprintr'
+      dotnet test tests/ClipboardPrintr.Core.Tests -c Release --no-build
+      dotnet test tests/ClipboardPrintr.Cli.Tests -c Release --no-build
       dotnet test tests/ClipboardPrintr.Core.Tests -c Release --no-build --filter Category=Fuzz
       & (Join-Path $PSScriptRoot 'Test-SourceQuality.ps1')
 
