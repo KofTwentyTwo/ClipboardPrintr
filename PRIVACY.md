@@ -15,5 +15,4 @@ ClipboardPrintr **does not collect, store, transmit, share, or sell** any person
 
 ## Contact
 
-If you have any questions about this privacy policy, please open an issue at:
-https://git.kof22.com/KofTwentyTwo/ClipboardPrintr
+If you have any questions about this privacy policy, please open an issue at [git.kof22.com/KofTwentyTwo/ClipboardPrintr](https://git.kof22.com/KofTwentyTwo/ClipboardPrintr).

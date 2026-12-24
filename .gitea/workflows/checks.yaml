@@ -1,0 +1,58 @@
+---
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+# Fast source-quality, PR-gate, documentation/YAML/JSON lint, and macOS Swift test checks.
+name: checks
+
+'on':
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  source-quality:
+    runs-on: container-build
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/dotnet/sdk:10.0.403@sha256:212fe4cb74627d5adf9817a4088906ae3edff1bd853bb27565d4b46731efe61e
+      volumes:
+        - /var/lib/gitea-job-workspace:${{ github.workspace }}
+    env:
+      HOME: /tmp
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      CI: 'true'
+    steps:
+      - uses: builtin:checkout
+        with:
+          persist-credentials: false
+      - name: Check source headers, layout, tracked work markers, and whitespace
+        run: pwsh -NoProfile -NonInteractive -File ./tools/Test-SourceQuality.ps1
+
+  gates:
+    needs: source-quality
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/pr-gates.yaml@da5193706d6cf5cf0fd4a5be21ab140ab402e144
+    with:
+      assurance: true
+
+  lint:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/lint.yaml@da5193706d6cf5cf0fd4a5be21ab140ab402e144
+    with:
+      markdownlint: '**/*.md'
+      yamllint: |
+        **/*.yaml
+        **/*.yml
+      json: |
+        global.json
+        tools/ReleaseChannels.json
+        bucket/clipboardprintr.json
+        bucket/clipboardprintr-cli.json
+        docs/security/assurance.json
+
+  macos:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/macos.yaml@da5193706d6cf5cf0fd4a5be21ab140ab402e144
+    with:
+      commands: |
+        bash -n tools/mac-package.sh
+        bash tools/mac-package.sh test

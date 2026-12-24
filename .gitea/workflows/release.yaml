@@ -1,0 +1,63 @@
+---
+# Copyright (c) 2026 James Maes (KofTwentyTwo)
+# SPDX-License-Identifier: MIT
+# Protected v* tag release pipeline for both Windows 11 x64 and macOS Universal.
+# Strictly two channels:
+#   - vX.Y.Z-<pre> -> dev (prerelease, clipboardprintr-dev, releases.dev.json)
+#   - vX.Y.Z       -> stable (production, clipboardprintr, releases.stable.json + Scoop PR)
+name: release
+
+'on':
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/lint.yaml@fc13d4396fc2205e93321f568c53a81ba375cca1
+    with:
+      yamllint: |
+        **/*.yaml
+        **/*.yml
+      json: |
+        global.json
+        tools/ReleaseChannels.json
+        bucket/clipboardprintr.json
+        bucket/clipboardprintr-cli.json
+        docs/security/assurance.json
+
+  security:
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/security.yaml@fc13d4396fc2205e93321f568c53a81ba375cca1
+    with:
+      runner-labels: kof-windows-amd64,kof-macos-arm64
+      sbom: true
+
+  windows-release:
+    needs: [lint, security]
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/release-windows.yaml@fc13d4396fc2205e93321f568c53a81ba375cca1
+    with:
+      repository: KofTwentyTwo/ClipboardPrintr
+    secrets:
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+
+  macos-release:
+    needs: [windows-release]
+    permissions:
+      contents: write
+    uses: self:KofTwentyTwo/ci-workflows/.gitea/workflows/macos.yaml@fc13d4396fc2205e93321f568c53a81ba375cca1
+    with:
+      commands: |
+        bash -n tools/mac-package.sh
+        bash tools/mac-package.sh test
+        bash tools/mac-package.sh build "${GITHUB_REF_NAME#v}"
+      artifacts: |
+        out/macos/ClipboardPrintr-*-macos-universal.dmg
+        out/macos/ClipboardPrintr-*-macos-universal.dmg.cdx.json
+        out/macos/ClipboardPrintr-*-macos-universal.zip
+        out/macos/ClipboardPrintr-*-macos-universal.zip.cdx.json
+      checksums: SHA256SUMS-macos

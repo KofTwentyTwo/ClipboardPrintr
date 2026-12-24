@@ -1,66 +1,101 @@
 # ClipboardPrintr
 
-A lightweight, native macOS menu bar app to format and print whatever is currently on your clipboard — text, Markdown, source code, JSON, tables, HTML/rich text, photos, PDFs, or files — with a single keyboard shortcut or Apple Shortcut.
+A fast, privacy-first desktop utility for **Windows 11** and **macOS** that smart-formats and prints whatever is on your clipboard — plain text, Markdown, source code, JSON, TSV/CSV tables, HTML/rich text, images, PDFs, or files — with a single shortcut, system tray / menu bar popover, URI command, or CLI pipe.
 
-- **Home Repository:** https://git.kof22.com/KofTwentyTwo/ClipboardPrintr
-- **Privacy Policy:** [PRIVACY.md](PRIVACY.md) — 100% local on your Mac, zero data collected.
+- **Canonical Repository:** [git.kof22.com/KofTwentyTwo/ClipboardPrintr](https://git.kof22.com/KofTwentyTwo/ClipboardPrintr)
+- **Read-Only Mirror:** [github.com/KofTwentyTwo/ClipboardPrintr](https://github.com/KofTwentyTwo/ClipboardPrintr)
+- **Privacy Policy:** [PRIVACY.md](PRIVACY.md) — 100% local on your machine, zero telemetry.
+
+## Channels
+
+ClipboardPrintr publishes on **two channels only** (no `nightly` and no `staging`):
+
+| Channel | Tag Pattern | Windows App ID | Auto-Update Feed |
+| --- | --- | --- | --- |
+| **stable** (production) | `vX.Y.Z` | `clipboardprintr` | `releases.stable.json` |
+| **dev** (prerelease) | `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, `vX.Y.Z-rc.N` | `clipboardprintr-dev` | `releases.dev.json` |
+
+Dev and stable builds isolate their settings, logs, and Velopack installation roots so you can run them side by side.
 
 ## Install
 
-Download the latest Universal (Apple Silicon + Intel) release (`ClipboardPrintr-1.1.0.dmg` or `ClipboardPrintr-1.1.0.zip`) from the [Releases](https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases) page and drag **ClipboardPrintr.app** into `/Applications`.
+### Windows 11 (x64)
 
-> **Note:** Direct-download builds are ad-hoc signed rather than notarized with an Apple Developer ID, so on first launch right-click `ClipboardPrintr.app` → **Open** (or allow it in **System Settings → Privacy & Security**). Launching it from `/Applications` once registers its Apple Shortcuts actions and macOS Services.
+Download from [Gitea Releases](https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases):
+
+- **Recommended installer (auto-updating):** `clipboardprintr-stable-Setup.exe` (Authenticode signed with Azure Artifact Signing, per-user Velopack installer).
+- **Enterprise / MSI per-user install:** `clipboardprintr-stable.msi`.
+- **Portable desktop archive:** `clipboardprintr-stable-Portable.zip`.
+- **Standalone CLI archive:** `clipboardprintr-cli-win-x64-<version>.zip`.
+
+#### Scoop (Self-Hosted Gitea Bucket)
+
+```powershell
+scoop bucket add clipboardprintr https://git.kof22.com/KofTwentyTwo/ClipboardPrintr.git
+scoop install clipboardprintr/clipboardprintr
+# Or the standalone command-line formatter:
+scoop install clipboardprintr/clipboardprintr-cli
+```
+
+#### Chocolatey
+
+Stable releases generate verified `.nuspec` and `chocolateyinstall.ps1` manifests from the signed release ZIP bytes. See [docs/distribution.md](docs/distribution.md) for packing and installing via Chocolatey.
+
+### macOS 14+ (Universal: Apple Silicon & Intel)
+
+- **Direct download:** Download `ClipboardPrintr-<version>-macos-universal.dmg` (or `.zip`) from [Gitea Releases](https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases) and drag **ClipboardPrintr.app** into `/Applications`.
+- **Homebrew Cask:** Install from the KofTwentyTwo tap (manifest maintained in [packaging/homebrew/clipboardprintr.rb](packaging/homebrew/clipboardprintr.rb)):
+
+```bash
+brew tap KofTwentyTwo/tap https://git.kof22.com/KofTwentyTwo/homebrew-tap.git
+brew install --cask KofTwentyTwo/tap/clipboardprintr
+```
+
+- **Mac App Store:** Built from the `ClipboardPrintr-AppStore` Xcode scheme with App Sandbox and Hardened Runtime enabled.
+
+### Verify Your Download
+
+Every release publishes `SHA256SUMS` (Windows) and `SHA256SUMS-macos` (macOS), CycloneDX 1.6 SBOMs (`.cdx.json`), and Sigstore Cosign SLSA + SBOM attestations (`.sigstore.json` + `cosign.pub`).
+
+```powershell
+# Windows checksum and Authenticode signature verification
+Get-FileHash .\clipboardprintr-stable-Setup.exe -Algorithm SHA256
+Get-AuthenticodeSignature .\clipboardprintr-stable-Setup.exe | Format-List Status, SignerCertificate, TimeStamperCertificate
+```
+
+```bash
+# macOS checksum verification
+shasum -a 256 -c SHA256SUMS-macos
+```
 
 ## Features
 
-- **Instant Global Shortcut (`⇧⌘P` by default)** — Press `Shift-Command-P` from any app to open the native macOS Print dialog with your current clipboard item formatted and ready to print. Customizable in Settings, powered by Carbon `RegisterEventHotKey` (no Accessibility permissions required).
-- **Smart Content Detection & Print Formatting**
-  - **Plain Text & Prose**: Clean editorial serif, modern sans, or compact layouts with proper margins and balanced line spacing.
-  - **Markdown**: Automatically renders headings, bold/italic, inline code, links, lists, blockquotes, pipe tables, and syntax-highlighted fenced code blocks.
-  - **Source Code & JSON**: Auto-detects Swift, Python, JavaScript/TypeScript, SQL, Shell, Rust, Go, HTML/XML, JSON (with automatic pretty-printing), syntax highlighting, and optional line numbers.
-  - **Tables (TSV/CSV)**: Converts spreadsheet copies into cleanly bordered tables with shaded headers.
-  - **Rich Text & HTML (Dark-Mode Ink Saver)**: Automatically detects white/light text copied from dark-mode apps and converts it to readable dark ink while stripping dark backgrounds.
-  - **Photos & Images**: Supports screenshots, copied web images, and image files (single or multi-image, one per page) with Fit / Fill / Actual Size scaling and automatic landscape orientation for wide images.
-  - **PDFs & Files**: Prints copied PDFs at crisp vector resolution, supports drag-and-drop onto the menu bar popover, `Print File…` (`⌘O`), and one-click sandbox access for Finder-copied files.
-- **Live Print Dialog Controls**: Adjust style, font size, margins, image scaling, header, page numbers, ink saver, and line numbers directly inside macOS's Print dialog with real-time preview updates.
-- **Mac App Store Ready**: Full macOS App Sandbox (`app-sandbox`, `print`, `files.user-selected.read-only`), `PrivacyInfo.xcprivacy`, first-launch Welcome window, Universal binary (`arm64` + `x86_64`), and a dedicated `ClipboardPrintr-AppStore` Xcode scheme.
-- **Trigger from Anywhere**
-  - **Global Hotkey**: `⇧⌘P` (rebindable in Settings → General)
-  - **Menu Bar Popover**: Live preview of your clipboard + drag-and-drop printing + quick formatting presets
-  - **Apple Shortcuts (`AppIntents`)**: Native **Print Clipboard**, **Print Text**, and **Print File or Image** actions (with option to show the Print dialog or print directly)
-  - **URL Scheme**:
-    - `clipboardprintr://print` — open print dialog with current clipboard
-    - `clipboardprintr://print?direct=true` — print immediately without dialog
-    - `clipboardprintr://print?style=code&margins=narrow&linenumbers=true` — override formatting options
-    - `clipboardprintr://print?text=Hello%20World&title=Note` — print inline text
-    - `clipboardprintr://settings` — open Settings
-  - **macOS Services Menu**: Right-click any selected text, image, or file → Services → **Print with ClipboardPrintr**
+- **Global Shortcut:** `Ctrl+Shift+P` on Windows (Win32 `RegisterHotKey`) and `⇧⌘P` on macOS (Carbon `RegisterEventHotKey`) — no administrator or Accessibility privileges required.
+- **Smart Content Classification & Formatting**
+  - **Plain Text & Prose:** Editorial serif, clean sans-serif, code/monospace, or raw plain text styles with balanced margins and typography.
+  - **Markdown:** Headings, bold/italic, inline code, links, lists, blockquotes, pipe tables, and syntax-highlighted fenced code blocks.
+  - **Source Code & JSON:** Auto-detects C#, Swift, Python, JavaScript/TypeScript, SQL, Shell, Rust, Go, HTML/XML, and JSON (with automatic pretty-printing), syntax highlighting, and optional line numbers.
+  - **Tables (TSV/CSV):** Converts spreadsheet copies into cleanly bordered tables with shaded headers.
+  - **HTML / Dark-Mode Ink Saver:** Normalizes light-on-dark web/IDE clips into crisp dark ink for paper printing.
+  - **Images, PDFs, & Files:** Drag-and-drop onto the window/popover, `Open File…`, automatic landscape orientation for wide images, Fit/Fill/Actual Size scaling, and native PDF printing / export.
+- **URL Automation (`clipboardprintr://`):**
+  - `clipboardprintr://print` — open print dialog with current clipboard
+  - `clipboardprintr://print?direct=true` — print immediately to default printer
+  - `clipboardprintr://print?style=code&margins=narrow&linenumbers=true` — override formatting options
+  - `clipboardprintr://print?text=Hello%20World&title=Note` — print inline text
+  - `clipboardprintr://settings` — open Settings
+- **Cross-Platform CLI (`clipboardprintr`):** Inspect content classification (`inspect`) or render print-ready HTML (`format`) from files or `stdin` directly in scripts and pipelines.
 
-## Building from Source
+## Documentation
 
-### Requirements
-- macOS 14.0+
-- Xcode 16+
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) if regenerating the `.xcodeproj` from `project.yml`
-
-### Build & Test
-```bash
-xcodegen generate
-xcodebuild -project ClipboardPrintr.xcodeproj -scheme ClipboardPrintr -configuration Debug -derivedDataPath build test
-```
-
-### Build Universal Release & Install to `/Applications`
-```bash
-xcodebuild -project ClipboardPrintr.xcodeproj -scheme ClipboardPrintr -configuration Release -derivedDataPath build build
-rm -rf /Applications/ClipboardPrintr.app
-cp -R build/Build/Products/Release/ClipboardPrintr.app /Applications/
-open /Applications/ClipboardPrintr.app
-```
-
-### Submitting to the Mac App Store
-1. Open `ClipboardPrintr.xcodeproj` in Xcode and ensure your Apple Developer account (`Team ID: 45BTJ8MVK9`) has an active **Apple Distribution** certificate in **Xcode → Settings → Accounts**.
-2. Select the **`ClipboardPrintr-AppStore`** scheme (Universal `arm64` + `x86_64`, App Sandbox + Hardened Runtime enabled).
-3. Run **Product → Archive** → **Distribute App → App Store Connect**.
+- [BUILDING.md](BUILDING.md) — Building and testing Windows (.NET 10 / WinUI 3) and macOS (Xcode / Swift 6)
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Branching, signed commits, DCO, and coding standards
+- [SECURITY.md](SECURITY.md) — Vulnerability reporting and security architecture
+- [docs/Standard-cross-platform-release.md](docs/Standard-cross-platform-release.md) — Unified KofTwentyTwo cross-platform desktop release standard
+- [docs/Windows-delivery.md](docs/Windows-delivery.md) — Windows packaging, Velopack channels, and update verification
+- [docs/release-signing.md](docs/release-signing.md) — Azure Artifact Signing & Sigstore Cosign verification model
+- [docs/distribution.md](docs/distribution.md) — Scoop, Chocolatey, Homebrew Cask, and Mac App Store publishing
+- [docs/Mac-app.md](docs/Mac-app.md) — macOS build, universal DMG packaging, notarization verification, and App Store workflow
 
 ## License
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coverage contract for the 100% gate (K22-TEST-10): every hand-written line of the
+     UI-free core and the command line counts. There is deliberately no Include filter:
+     coverlet measures the projects the unit tests reference whose sources are in this
+     repository (ClipboardPrintr.Core and clipboardprintr CLI), never test assemblies or
+     NuGet packages.
+     Excluded, with intent:
+     - GeneratedCodeAttribute: source-generated JSON contexts and MVVM Toolkit members.
+     - ExcludeFromCodeCoverageAttribute: thin OS/UI adapters a headless test cannot reach,
+       each with a justification at its declaration.
+     The WinUI project is not measured here; all testable logic lives in ClipboardPrintr.Core. -->
+<RunSettings>
+   <DataCollectionRunSettings>
+      <DataCollectors>
+         <DataCollector friendlyName="XPlat Code Coverage">
+            <Configuration>
+               <Format>cobertura</Format>
+               <ExcludeByAttribute>GeneratedCodeAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+            </Configuration>
+         </DataCollector>
+      </DataCollectors>
+   </DataCollectionRunSettings>
+</RunSettings>

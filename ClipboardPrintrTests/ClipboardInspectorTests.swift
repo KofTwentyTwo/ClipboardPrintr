@@ -13,9 +13,18 @@ final class ClipboardInspectorTests: XCTestCase {
         XCTAssertEqual(content.kind, .empty)
     }
 
-    func testPlainTextPasteboard() {
+    private func makeWritablePasteboard() throws -> NSPasteboard {
         let pb = NSPasteboard.withUniqueName()
         pb.clearContents()
+        guard pb.setString("probe", forType: .string), pb.string(forType: .string) == "probe" else {
+            throw XCTSkip("macOS pasteboard daemon (pboard) is unavailable in headless LaunchDaemon sessions")
+        }
+        pb.clearContents()
+        return pb
+    }
+
+    func testPlainTextPasteboard() throws {
+        let pb = try makeWritablePasteboard()
         pb.setString("Hello ClipboardPrintr!", forType: .string)
 
         let content = ClipboardInspector.inspect(pasteboard: pb)
@@ -24,9 +33,8 @@ final class ClipboardInspectorTests: XCTestCase {
         XCTAssertEqual(content.title, "Hello ClipboardPrintr!")
     }
 
-    func testPNGImagePasteboard() {
-        let pb = NSPasteboard.withUniqueName()
-        pb.clearContents()
+    func testPNGImagePasteboard() throws {
+        let pb = try makeWritablePasteboard()
 
         let pngData = makeSamplePNGData(width: 200, height: 100)
         pb.setData(pngData, forType: .png)
@@ -42,9 +50,8 @@ final class ClipboardInspectorTests: XCTestCase {
         }
     }
 
-    func testBrowserCopyImagePrefersImageOverImgTagHTML() {
-        let pb = NSPasteboard.withUniqueName()
-        pb.clearContents()
+    func testBrowserCopyImagePrefersImageOverImgTagHTML() throws {
+        let pb = try makeWritablePasteboard()
 
         let pngData = makeSamplePNGData(width: 120, height: 120)
         let html = #"<img src="https://example.com/photo.png" alt="Photo">"#
@@ -63,8 +70,7 @@ final class ClipboardInspectorTests: XCTestCase {
         try makeSamplePNGData(width: 300, height: 150).write(to: tempURL)
         defer { try? FileManager.default.removeItem(at: tempURL) }
 
-        let pb = NSPasteboard.withUniqueName()
-        pb.clearContents()
+        let pb = try makeWritablePasteboard()
         pb.writeObjects([tempURL as NSURL])
 
         let content = ClipboardInspector.inspect(pasteboard: pb)
@@ -72,10 +78,9 @@ final class ClipboardInspectorTests: XCTestCase {
         XCTAssertEqual(content.title, tempURL.lastPathComponent)
     }
 
-    func testPDFDataPasteboard() {
+    func testPDFDataPasteboard() throws {
         let pdfData = makeSamplePDFData()
-        let pb = NSPasteboard.withUniqueName()
-        pb.clearContents()
+        let pb = try makeWritablePasteboard()
         pb.setData(pdfData, forType: .pdf)
 
         let content = ClipboardInspector.inspect(pasteboard: pb)

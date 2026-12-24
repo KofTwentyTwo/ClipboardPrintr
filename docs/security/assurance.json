@@ -1,0 +1,23 @@
+{
+   "schemaVersion": 1,
+   "badge": {
+      "applicability": "required",
+      "reason": "ClipboardPrintr publishes signed Windows and macOS releases from a public open-source Product repository.",
+      "projectUrl": null,
+      "evidence": "docs/security/best-practices.md"
+   },
+   "fuzzing": {
+      "applicability": "required",
+      "reason": "Untrusted clipboard text, HTML, Markdown, JSON, clipboardprintr:// URLs, and SHA256SUMS release manifests must fail closed without crashes or unbounded backtracking.",
+      "targets": [
+         "src/ClipboardPrintr.Core/Formatting/ContentClassifier.cs",
+         "src/ClipboardPrintr.Core/Formatting/PrintDocumentFormatter.cs",
+         "src/ClipboardPrintr.Core/Automation/UrlCommandParser.cs",
+         "src/ClipboardPrintr.Core/Updates/ReleaseChannel.cs",
+         "tests/ClipboardPrintr.Core.Tests/ParserFuzzTests.cs"
+      ],
+      "command": "dotnet test tests/ClipboardPrintr.Core.Tests --no-build --filter Category=Fuzz",
+      "workflow": ".gitea/workflows/build.yaml",
+      "evidence": "docs/security/fuzzing.md"
+   }
+}

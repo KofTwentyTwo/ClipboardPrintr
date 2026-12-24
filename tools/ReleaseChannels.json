@@ -1,0 +1,17 @@
+{
+   "channels": [
+      "dev",
+      "stable"
+   ],
+   "dev": {
+      "appId": "clipboardprintr-dev",
+      "displayName": "ClipboardPrintr Dev",
+      "feed": "releases.dev.json",
+      "preview": "v2.0.0-alpha.1"
+   },
+   "stable": {
+      "appId": "clipboardprintr",
+      "displayName": "ClipboardPrintr",
+      "feed": "releases.stable.json"
+   }
+}

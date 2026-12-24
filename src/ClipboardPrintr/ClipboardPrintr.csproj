@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+   <!-- Thin WinUI 3 shell: views, tray integration, global hotkey, clipboard reader, and
+        WebView2 print bridge. All testable formatting and automation logic lives in
+        ClipboardPrintr.Core. Unpackaged and self-contained for Velopack + per-user MSI. -->
+   <PropertyGroup>
+      <OutputType>WinExe</OutputType>
+      <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+      <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+      <RootNamespace>ClipboardPrintr</RootNamespace>
+      <ApplicationManifest>app.manifest</ApplicationManifest>
+      <ApplicationIcon>Assets\Brand\app.ico</ApplicationIcon>
+      <Platforms>x64</Platforms>
+      <PlatformTarget>x64</PlatformTarget>
+      <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+      <SelfContained>true</SelfContained>
+      <UseWinUI>true</UseWinUI>
+      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+      <WindowsPackageType>None</WindowsPackageType>
+      <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+      <!-- Velopack runs before XAML starts, so Program.cs supplies Main. -->
+      <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+   </PropertyGroup>
+
+   <ItemGroup>
+      <Content Include="Assets\Brand\app-icon.svg" CopyToOutputDirectory="PreserveNewest" />
+      <Content Include="Assets\Brand\app.ico" CopyToOutputDirectory="PreserveNewest" />
+      <Manifest Include="$(ApplicationManifest)" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <PackageReference Include="KofTwentyTwo.AppKit.Updates" />
+      <PackageReference Include="KofTwentyTwo.AppKit.WinUI" />
+      <PackageReference Include="CommunityToolkit.Mvvm" />
+      <PackageReference Include="H.NotifyIcon.WinUI" />
+      <PackageReference Include="Microsoft.WindowsAppSDK" />
+      <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <ProjectReference Include="..\ClipboardPrintr.Core\ClipboardPrintr.Core.csproj" />
+   </ItemGroup>
+
+   <ItemGroup>
+      <Using Include="ClipboardPrintr.Core" />
+   </ItemGroup>
+
+   <!-- Unpackaged WinUI publishes can omit compiled PRI/XBF resources (WindowsAppSDK#6720).
+        Include them explicitly before publish collects its output graph. -->
+   <Target Name="IncludeUnpackagedXamlResourcesInPublish" BeforeTargets="ComputeResolvedFilesToPublishList"
+           Condition="'$(WindowsPackageType)' == 'None'">
+      <Error Condition="!Exists('$(TargetDir)$(TargetName).pri')" Text="The app PRI resource index is missing from the build output." />
+      <ItemGroup>
+         <ResolvedFileToPublish Include="$(TargetDir)$(TargetName).pri">
+            <RelativePath>$(TargetName).pri</RelativePath>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+         </ResolvedFileToPublish>
+         <_AppXamlPublishFiles Include="$(TargetDir)**\*.xbf" />
+         <ResolvedFileToPublish Include="@(_AppXamlPublishFiles)">
+            <RelativePath>%(_AppXamlPublishFiles.RecursiveDir)%(_AppXamlPublishFiles.Filename)%(_AppXamlPublishFiles.Extension)</RelativePath>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+         </ResolvedFileToPublish>
+      </ItemGroup>
+   </Target>
+
+</Project>

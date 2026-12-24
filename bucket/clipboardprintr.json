@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "description": "Smart-format and print whatever is on your clipboard.",
+  "homepage": "https://git.kof22.com/KofTwentyTwo/ClipboardPrintr",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases/download/v2.0.0/clipboardprintr-stable-Portable.zip",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "notes": [
+    "Use Scoop to update this installation (avoid mixing Scoop updates with in-app self-updates).",
+    "Populated automatically on the first signed stable v2.0.0 release.",
+    "Issues, comments, and support: https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/issues"
+  ],
+  "shortcuts": [
+    [
+      "ClipboardPrintr.exe",
+      "ClipboardPrintr"
+    ]
+  ],
+  "checkver": {
+    "url": "https://git.kof22.com/api/v1/repos/KofTwentyTwo/ClipboardPrintr/releases/latest",
+    "jsonpath": "$.tag_name",
+    "regex": "v([\\d.]+)"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://git.kof22.com/KofTwentyTwo/ClipboardPrintr/releases/download/v$version/clipboardprintr-stable-Portable.zip",
+        "hash": {
+          "url": "$baseurl/SHA256SUMS"
+        }
+      }
+    }
+  }
+}
